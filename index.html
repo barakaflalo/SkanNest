@@ -1,0 +1,1907 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0a">
+<title>SkanNest — סורק מסמכים חכם</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<style>
+/* ============ SkanNest · AppNest base · 5 themes · day/night ============ */
+:root{
+  --bg:#0a0a0a; --surface:#141414; --surface2:#1c1c1c; --border:#2a2a2a;
+  --text:#f5f5f5; --text-dim:#9a9a9a; --gold:#d4af37; --gold-dim:#8a7420;
+  --accent:#d4af37; --accent-text:#0a0a0a; --danger:#c0392b; --ok:#27ae60;
+  --shadow:rgba(0,0,0,.5); --radius:16px;
+}
+/* --- Themes (data-theme on <html>) --- */
+html[data-theme="gold"]{ --gold:#d4af37; --accent:#d4af37; --gold-dim:#8a7420; }
+html[data-theme="emerald"]{ --gold:#2ecc71; --accent:#2ecc71; --gold-dim:#1e8449; --accent-text:#04120a; }
+html[data-theme="sapphire"]{ --gold:#4aa3ff; --accent:#4aa3ff; --gold-dim:#2c6bb3; --accent-text:#04101c; }
+html[data-theme="ruby"]{ --gold:#e74c6c; --accent:#e74c6c; --gold-dim:#a03049; --accent-text:#1c0409; }
+html[data-theme="amethyst"]{ --gold:#b57edc; --accent:#b57edc; --gold-dim:#7a509a; --accent-text:#12041c; }
+/* --- Day mode --- */
+html[data-mode="day"]{
+  --bg:#f4f1e9; --surface:#ffffff; --surface2:#faf7ef; --border:#e0d9c8;
+  --text:#1a1a1a; --text-dim:#666; --shadow:rgba(120,100,40,.12); --accent-text:#ffffff;
+}
+html[data-mode="day"][data-theme="gold"]{ --gold:#a8862a; --accent:#a8862a; }
+html[data-mode="day"][data-theme="emerald"]{ --gold:#1e8449; --accent:#1e8449; }
+html[data-mode="day"][data-theme="sapphire"]{ --gold:#2c6bb3; --accent:#2c6bb3; }
+html[data-mode="day"][data-theme="ruby"]{ --gold:#c0392b; --accent:#c0392b; }
+html[data-mode="day"][data-theme="amethyst"]{ --gold:#7a509a; --accent:#7a509a; }
+
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Heebo",Arial,sans-serif;
+  min-height:100vh; transition:background .25s,color .25s;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+button{font-family:inherit; cursor:pointer}
+.hidden{display:none !important}
+
+/* ---- Top bar ---- */
+.topbar{
+  position:sticky; top:0; z-index:50; background:var(--surface);
+  border-bottom:1px solid var(--border); display:flex; align-items:center;
+  gap:10px; padding:12px 14px; box-shadow:0 2px 12px var(--shadow);
+}
+.topbar h1{font-size:18px; margin:0; color:var(--gold); letter-spacing:.5px; flex:1}
+.status-dot{width:11px;height:11px;border-radius:50%;background:var(--danger);box-shadow:0 0 6px var(--danger)}
+.status-dot.ok{background:var(--ok);box-shadow:0 0 6px var(--ok)}
+.icon-btn{
+  background:transparent;border:1px solid var(--border);color:var(--text);
+  width:40px;height:40px;border-radius:12px;font-size:18px;display:flex;
+  align-items:center;justify-content:center;transition:.15s;
+}
+.icon-btn:active{transform:scale(.92);background:var(--surface2)}
+
+/* ---- Screens ---- */
+.screen{display:none;padding:16px 14px 90px;max-width:900px;margin:0 auto;animation:fade .25s}
+.screen.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.back-btn{
+  background:var(--surface2);border:2px solid var(--gold);color:var(--gold);
+  padding:12px 20px;border-radius:14px;font-size:16px;font-weight:700;
+  margin-bottom:18px;display:inline-flex;align-items:center;gap:8px;transition:.15s;
+}
+.back-btn:active{transform:scale(.96)}
+.screen-title{font-size:24px;font-weight:800;margin:0 0 4px}
+.screen-sub{color:var(--text-dim);font-size:14px;margin:0 0 20px}
+
+/* ---- Home tiles ---- */
+.hero{text-align:center;padding:20px 0 8px}
+.hero .logo{font-size:46px}
+.hero h2{margin:6px 0 2px;font-size:28px;font-weight:800}
+.hero p{margin:0;color:var(--text-dim);font-size:14px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:22px}
+.tile{
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  padding:22px 16px;text-align:center;transition:.18s;color:var(--text);
+  display:flex;flex-direction:column;align-items:center;gap:8px;min-height:130px;justify-content:center;
+}
+.tile:active{transform:scale(.96);border-color:var(--gold)}
+.tile.primary{grid-column:1 / -1;background:linear-gradient(135deg,var(--surface),var(--surface2));border:2px solid var(--gold);min-height:110px}
+.tile .ico{font-size:38px}
+.tile .lbl{font-size:16px;font-weight:700}
+.tile .desc{font-size:12px;color:var(--text-dim);line-height:1.3}
+
+/* ---- Buttons ---- */
+.btn{
+  background:var(--accent);color:var(--accent-text);border:none;border-radius:14px;
+  padding:15px 22px;font-size:16px;font-weight:800;width:100%;transition:.15s;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+}
+.btn:active{transform:scale(.97);filter:brightness(1.08)}
+.btn.secondary{background:var(--surface2);color:var(--text);border:1px solid var(--border)}
+.btn.outline{background:transparent;color:var(--gold);border:2px solid var(--gold)}
+.btn.danger{background:var(--danger);color:#fff}
+.btn:disabled{opacity:.5;pointer-events:none}
+.btn-row{display:flex;gap:10px;margin-top:12px}
+.btn-row .btn{width:auto;flex:1}
+
+/* ---- Cards / lists ---- */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:14px}
+.card h3{margin:0 0 10px;font-size:17px;color:var(--gold)}
+.doc-item{
+  background:var(--surface);border:1px solid var(--border);border-radius:14px;
+  padding:12px;margin-bottom:12px;display:flex;gap:12px;align-items:center;transition:.15s;
+}
+.doc-item:active{background:var(--surface2)}
+.doc-thumb{width:56px;height:72px;border-radius:8px;object-fit:cover;background:var(--surface2);border:1px solid var(--border);flex-shrink:0}
+.doc-meta{flex:1;min-width:0}
+.doc-meta .t{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.doc-meta .s{font-size:12px;color:var(--text-dim);margin-top:3px}
+.chip{display:inline-block;font-size:11px;padding:2px 8px;border-radius:20px;background:var(--surface2);border:1px solid var(--border);color:var(--text-dim);margin-inline-end:4px}
+.chip.gold{border-color:var(--gold);color:var(--gold)}
+.chip.free{border-color:var(--ok);color:var(--ok)}
+.chip.api{border-color:#4aa3ff;color:#4aa3ff}
+.chip.local{border-color:#b57edc;color:#b57edc}
+
+/* ---- Inputs ---- */
+label.fld{display:block;margin:14px 0 6px;font-size:14px;font-weight:600;color:var(--text-dim)}
+input[type=text],input[type=password],input[type=search],select,textarea{
+  width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--text);
+  border-radius:12px;padding:13px;font-size:15px;font-family:inherit;transition:.15s;
+}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--gold)}
+textarea{resize:vertical;min-height:120px;line-height:1.6}
+.input-wrap{position:relative}
+.input-wrap .eye{position:absolute;inset-inline-end:10px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text-dim);font-size:18px}
+
+/* ---- Camera ---- */
+.cam-stage{position:relative;background:#000;border-radius:var(--radius);overflow:hidden;aspect-ratio:3/4;max-height:60vh;margin:0 auto}
+.cam-stage video,.cam-stage canvas{width:100%;height:100%;object-fit:cover;display:block}
+#edgeOverlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.cam-hint{position:absolute;bottom:10px;left:0;right:0;text-align:center;color:#fff;font-size:13px;text-shadow:0 1px 3px #000;pointer-events:none}
+.shutter{
+  width:74px;height:74px;border-radius:50%;background:var(--gold);border:5px solid var(--surface);
+  margin:16px auto 6px;display:block;box-shadow:0 4px 16px var(--shadow);transition:.1s;
+}
+.shutter:active{transform:scale(.9)}
+.page-strip{display:flex;gap:8px;overflow-x:auto;padding:8px 0;min-height:0}
+.page-strip img{width:52px;height:66px;object-fit:cover;border-radius:6px;border:2px solid var(--gold)}
+.page-strip .count{align-self:center;color:var(--text-dim);font-size:13px}
+.filter-row{display:flex;gap:8px;overflow-x:auto;padding:6px 0;margin:8px 0}
+.filter-btn{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:8px 14px;font-size:13px;white-space:nowrap;font-weight:600}
+.filter-btn.active{border-color:var(--gold);color:var(--gold);background:var(--surface)}
+
+/* ---- QR result ---- */
+.qr-result{background:var(--surface2);border:1px solid var(--gold);border-radius:12px;padding:16px;margin-top:14px;word-break:break-all}
+.qr-result .type{font-size:12px;color:var(--gold);font-weight:700;margin-bottom:6px}
+
+/* ---- Modal ---- */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:100;display:none;align-items:center;justify-content:center;padding:20px;animation:fade .2s}
+.modal-bg.open{display:flex}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:22px;max-width:440px;width:100%;max-height:88vh;overflow-y:auto;box-shadow:0 12px 48px var(--shadow)}
+.modal h3{margin:0 0 14px;color:var(--gold);font-size:19px}
+
+/* ---- Toast ---- */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--surface);border:1px solid var(--gold);color:var(--text);padding:14px 22px;border-radius:14px;z-index:200;box-shadow:0 6px 24px var(--shadow);transition:.3s;font-weight:600;max-width:90vw;text-align:center}
+.toast.show{transform:translateX(-50%) translateY(0)}
+
+/* ---- Onboarding ---- */
+.onb-dots{display:flex;gap:6px;justify-content:center;margin:16px 0}
+.onb-dots span{width:8px;height:8px;border-radius:50%;background:var(--border)}
+.onb-dots span.on{background:var(--gold);width:22px;border-radius:4px}
+
+/* ---- Theme picker ---- */
+.theme-swatches{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.sw{width:44px;height:44px;border-radius:12px;border:3px solid transparent;cursor:pointer;transition:.15s}
+.sw.on{border-color:var(--text)}
+.sw:active{transform:scale(.9)}
+
+/* ---- Signature pad ---- */
+#sigPad{border:1px dashed var(--gold);border-radius:12px;background:var(--surface2);width:100%;touch-action:none;display:block}
+
+/* ---- Misc ---- */
+.spinner{width:44px;height:44px;border:4px solid var(--border);border-top-color:var(--gold);border-radius:50%;animation:spin 1s linear infinite;margin:20px auto}
+@keyframes spin{to{transform:rotate(360deg)}}
+.badge-foot{text-align:center;color:var(--text-dim);font-size:12px;padding:20px 0 6px}
+.badge-foot .g{color:var(--gold)}
+.empty{text-align:center;color:var(--text-dim);padding:40px 20px}
+.empty .e{font-size:48px;opacity:.5}
+.progress{height:6px;background:var(--surface2);border-radius:4px;overflow:hidden;margin:10px 0}
+.progress .bar{height:100%;background:var(--gold);width:0;transition:.3s}
+.seg{display:flex;background:var(--surface2);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin:6px 0}
+.seg button{flex:1;background:none;border:none;color:var(--text-dim);padding:11px;font-size:14px;font-weight:600}
+.seg button.on{background:var(--gold);color:var(--accent-text)}
+.row-between{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.help-link{color:var(--gold);text-decoration:none;font-size:13px;font-weight:600}
+details{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:12px;margin-top:10px}
+summary{cursor:pointer;font-weight:600;color:var(--gold)}
+details p,details li{font-size:13px;color:var(--text-dim);line-height:1.6}
+.search-bar{position:relative;margin-bottom:14px}
+.search-bar input{padding-inline-start:40px}
+.search-bar .si{position:absolute;inset-inline-start:12px;top:50%;transform:translateY(-50%);color:var(--text-dim)}
+</style>
+</head>
+<body>
+<!-- Content injected by JS below; see part 2 -->
+<div id="app"></div>
+<div id="toast" class="toast"></div>
+<div id="modalRoot"></div>
+<script>
+/* ============ SkanNest · app logic ============ */
+const VERSION = "1.0.0";
+const STORE_KEY = "skannest_data_v1";
+
+/* ---------- Storage shim (localStorage → memory fallback) ---------- */
+const Store = (()=>{
+  let mem = {};
+  let ok = true;
+  try{ const k="__t"; localStorage.setItem(k,"1"); localStorage.removeItem(k); }catch(e){ ok=false; }
+  return {
+    get(k){ try{ return ok?localStorage.getItem(k):mem[k]; }catch(e){ return mem[k]; } },
+    set(k,v){ try{ ok?localStorage.setItem(k,v):(mem[k]=v); return true; }catch(e){ mem[k]=v; toast(T('save_fail')); return false; } },
+    del(k){ try{ ok?localStorage.removeItem(k):(delete mem[k]); }catch(e){ delete mem[k]; } }
+  };
+})();
+
+/* ---------- Languages: he,en,ru,es,ar ---------- */
+const LANG = {
+  he:{
+    _dir:"rtl", app_name:"SkanNest", tagline:"סורק מסמכים חכם",
+    home_sub:"סרוק, שמור, שתף — הכל מהמכשיר",
+    t_scan:"סריקה חדשה", t_scan_d:"צלם מסמך והפוך ל-PDF/Word",
+    t_docs:"המסמכים שלי", t_docs_d:"היסטוריה, עריכה, מיזוג",
+    t_qr:"סריקת קוד", t_qr_d:"QR · ברקוד · WiFi",
+    t_ai:"הגדרות בינה", t_ai_d:"OCR ותרגום (BYOK)",
+    t_about:"אודות", t_about_d:"גרסה, פרטיות, משוב",
+    back:"חזרה", settings:"הגדרות", cancel:"ביטול", save:"שמור", close:"סגור",
+    delete:"מחק", edit:"עריכה", confirm:"אישור", share:"שתף", done:"סיום",
+    save_fail:"⚠️ השמירה נכשלה — בדוק מקום פנוי",
+    // camera
+    cam_title:"סריקה חדשה", cam_sub:"מקם את המסמך במסגרת",
+    cam_hint:"מזהה קצוות אוטומטית…", cam_start:"הפעל מצלמה", cam_upload:"העלה תמונה",
+    cam_capture:"צלם", add_page:"הוסף עמוד", pages_n:"{n} עמודים",
+    auto_shot:"צילום אוטומטי כשיציב", filter_color:"צבע", filter_gray:"אפור",
+    filter_bw:"שחור-לבן", filter_sharp:"חד", retake:"צלם מחדש", next_step:"המשך",
+    perspective:"תיקון פרספקטיבה", detecting:"מזהה קצוות…",
+    // save doc
+    save_title:"שמירת מסמך", doc_name:"שם המסמך", doc_cat:"קטגוריה",
+    cat_general:"כללי", cat_invoice:"חשבוניות", cat_contract:"חוזים",
+    cat_id:"תעודות", cat_receipt:"קבלות", cat_other:"אחר",
+    run_ocr:"חלץ טקסט (OCR)", ocr_running:"מחלץ טקסט…", ocr_done:"הטקסט חולץ",
+    export_pdf:"ייצא PDF", export_word:"ייצא Word", export_img:"ייצא תמונות",
+    saved_ok:"✓ המסמך נשמר", id_mode:"מצב תעודה (2 צדדים)",
+    // docs
+    docs_title:"המסמכים שלי", docs_sub:"לחיצה ארוכה לעריכה",
+    search_docs:"חיפוש (כולל בתוך הטקסט)…", no_docs:"אין עדיין מסמכים",
+    no_docs_d:"סרוק את המסמך הראשון שלך", merge_docs:"מזג מסמכים",
+    reorder:"סדר עמודים", del_page:"מחק עמוד", pages:"עמודים",
+    open_doc:"פתח", ocr_text:"טקסט מזוהה", translate:"תרגם",
+    sign:"חתום", del_doc_q:"למחוק את המסמך?", del_doc_d:"פעולה בלתי הפיכה.",
+    // QR
+    qr_title:"סריקת קוד", qr_sub:"כוון את המצלמה לקוד",
+    qr_start:"התחל סריקה", qr_result:"תוצאה", qr_open:"פתח קישור",
+    qr_copy:"העתק", qr_add_contact:"הוסף איש קשר", qr_connect_wifi:"פרטי WiFi",
+    qr_type_url:"קישור", qr_type_text:"טקסט", qr_type_wifi:"רשת WiFi",
+    qr_type_contact:"איש קשר", qr_type_barcode:"ברקוד מוצר",
+    scanning:"סורק…", no_camera:"אין גישה למצלמה",
+    // AI
+    ai_title:"הגדרות בינה", ai_sub:"חבר מפתח לאיכות OCR מקסימלית",
+    provider:"ספק בינה", key_field:"מפתח API", key_ph:"הדבק את המפתח כאן",
+    model:"מודל", refresh_models:"🔄 רענן מודלים", test_conn:"בדוק חיבור",
+    disconnect:"נתק", conn_ok:"✓ מחובר", conn_fail:"✗ נכשל — בדוק את המפתח",
+    testing:"בודק…", how_get_key:"איך משיגים מפתח?", watch_video:"🎥 סרטון הסבר",
+    ai_free_note:"Free: OCR מקומי (Tesseract) — פרטי, בלי מפתח. Pro: איכות עברית מעולה.",
+    models_refreshed:"✓ הרשימה עודכנה", refreshing:"מושך מודלים…",
+    // provider names
+    p_tesseract:"Tesseract (מקומי)", p_gemini:"Gemini (Google)",
+    p_openai:"OpenAI", p_claude:"Claude (Anthropic)", p_custom:"מותאם אישית",
+    // about
+    about_title:"אודות", version:"גרסה", developer:"פותח",
+    platform:"פלטפורמה", storage_loc:"אחסון נתונים", storage_val:"על המכשיר בלבד",
+    license:"רישיון", store_link:"חנות AppNest", share_app:"שתף את האפליקציה",
+    feedback:"שלח משוב", user_guide:"מדריך משתמש", privacy_link:"מדיניות פרטיות",
+    disclaimer:"הסרת אחריות", disclaimer_txt:"כל תוצאות ה-OCR והתרגום הן הערכות בלבד ואינן ייעוץ מקצועי. אמת מסמכים חשובים. השימוש באחריות המשתמש.",
+    // settings
+    set_title:"הגדרות", username:"שם משתמש", username_ph:"השם שלך",
+    language:"שפה", theme:"ערכת צבע", mode:"מצב", mode_dark:"לילה", mode_light:"יום",
+    notifications:"התראות", app_lock:"נעילת אפליקציה (PIN)", backup:"גיבוי JSON",
+    restore:"שחזור מגיבוי", clear_all:"מחק הכל", clear_all_q:"למחוק את כל הנתונים?",
+    clear_all_d:"כל המסמכים יימחקו לצמיתות. יש לך גיבוי?",
+    export_backup:"ייצא גיבוי", import_backup:"ייבא גיבוי", restored:"✓ שוחזר בהצלחה",
+    // onboarding
+    onb1_t:"ברוך הבא ל-SkanNest", onb1_d:"סרוק כל מסמך עם המצלמה והפוך אותו ל-PDF או Word.",
+    onb2_t:"OCR חכם בעברית", onb2_d:"חלץ טקסט מתמונות — מקומי וחינמי, או ברמת Pro עם מפתח.",
+    onb3_t:"QR וברקודים", onb3_d:"סרוק קודים, קישורים ו-WiFi בזמן אמת.",
+    onb4_t:"הכל נשאר אצלך", onb4_d:"המסמכים נשמרים על המכשיר בלבד. פרטיות מלאה.",
+    onb_skip:"דלג", onb_next:"הבא", onb_start:"בוא נתחיל",
+    // privacy
+    priv_title:"מדיניות פרטיות",
+    // misc
+    copied:"✓ הועתק", loading:"טוען…", processing:"מעבד…",
+    lib_loading:"טוען כלי עיבוד…", no_text_found:"לא זוהה טקסט",
+    magic_erase:"מחיקת כתמים", enter_text:"הוסף טקסט", add_signature:"הוסף חתימה",
+    clear_sig:"נקה", apply:"החל",
+  },
+  en:{
+    _dir:"ltr", app_name:"SkanNest", tagline:"Smart Document Scanner",
+    home_sub:"Scan, save, share — all on-device",
+    t_scan:"New Scan", t_scan_d:"Capture & convert to PDF/Word",
+    t_docs:"My Documents", t_docs_d:"History, edit, merge",
+    t_qr:"Scan Code", t_qr_d:"QR · Barcode · WiFi",
+    t_ai:"AI Settings", t_ai_d:"OCR & translate (BYOK)",
+    t_about:"About", t_about_d:"Version, privacy, feedback",
+    back:"Back", settings:"Settings", cancel:"Cancel", save:"Save", close:"Close",
+    delete:"Delete", edit:"Edit", confirm:"Confirm", share:"Share", done:"Done",
+    save_fail:"⚠️ Save failed — check free space",
+    cam_title:"New Scan", cam_sub:"Position the document in frame",
+    cam_hint:"Auto-detecting edges…", cam_start:"Start Camera", cam_upload:"Upload Image",
+    cam_capture:"Capture", add_page:"Add Page", pages_n:"{n} pages",
+    auto_shot:"Auto-capture when steady", filter_color:"Color", filter_gray:"Gray",
+    filter_bw:"B&W", filter_sharp:"Sharp", retake:"Retake", next_step:"Continue",
+    perspective:"Perspective fix", detecting:"Detecting edges…",
+    save_title:"Save Document", doc_name:"Document name", doc_cat:"Category",
+    cat_general:"General", cat_invoice:"Invoices", cat_contract:"Contracts",
+    cat_id:"IDs", cat_receipt:"Receipts", cat_other:"Other",
+    run_ocr:"Extract text (OCR)", ocr_running:"Extracting text…", ocr_done:"Text extracted",
+    export_pdf:"Export PDF", export_word:"Export Word", export_img:"Export Images",
+    saved_ok:"✓ Document saved", id_mode:"ID mode (2 sides)",
+    docs_title:"My Documents", docs_sub:"Long-press to edit",
+    search_docs:"Search (incl. inside text)…", no_docs:"No documents yet",
+    no_docs_d:"Scan your first document", merge_docs:"Merge documents",
+    reorder:"Reorder pages", del_page:"Delete page", pages:"pages",
+    open_doc:"Open", ocr_text:"Recognized text", translate:"Translate",
+    sign:"Sign", del_doc_q:"Delete this document?", del_doc_d:"This cannot be undone.",
+    qr_title:"Scan Code", qr_sub:"Point camera at the code",
+    qr_start:"Start Scanning", qr_result:"Result", qr_open:"Open link",
+    qr_copy:"Copy", qr_add_contact:"Add contact", qr_connect_wifi:"WiFi details",
+    qr_type_url:"Link", qr_type_text:"Text", qr_type_wifi:"WiFi network",
+    qr_type_contact:"Contact", qr_type_barcode:"Product barcode",
+    scanning:"Scanning…", no_camera:"No camera access",
+    ai_title:"AI Settings", ai_sub:"Connect a key for best OCR quality",
+    provider:"AI provider", key_field:"API key", key_ph:"Paste your key here",
+    model:"Model", refresh_models:"🔄 Refresh models", test_conn:"Test connection",
+    disconnect:"Disconnect", conn_ok:"✓ Connected", conn_fail:"✗ Failed — check key",
+    testing:"Testing…", how_get_key:"How to get a key?", watch_video:"🎥 Tutorial video",
+    ai_free_note:"Free: local OCR (Tesseract) — private, no key. Pro: excellent Hebrew.",
+    models_refreshed:"✓ List updated", refreshing:"Fetching models…",
+    p_tesseract:"Tesseract (local)", p_gemini:"Gemini (Google)",
+    p_openai:"OpenAI", p_claude:"Claude (Anthropic)", p_custom:"Custom",
+    about_title:"About", version:"Version", developer:"Developer",
+    platform:"Platform", storage_loc:"Data storage", storage_val:"On-device only",
+    license:"License", store_link:"AppNest Store", share_app:"Share the app",
+    feedback:"Send feedback", user_guide:"User guide", privacy_link:"Privacy policy",
+    disclaimer:"Disclaimer", disclaimer_txt:"All OCR and translation results are estimates only and not professional advice. Verify important documents. Use at your own risk.",
+    set_title:"Settings", username:"Username", username_ph:"Your name",
+    language:"Language", theme:"Theme", mode:"Mode", mode_dark:"Night", mode_light:"Day",
+    notifications:"Notifications", app_lock:"App lock (PIN)", backup:"JSON backup",
+    restore:"Restore from backup", clear_all:"Clear all", clear_all_q:"Delete all data?",
+    clear_all_d:"All documents will be permanently deleted. Do you have a backup?",
+    export_backup:"Export backup", import_backup:"Import backup", restored:"✓ Restored",
+    onb1_t:"Welcome to SkanNest", onb1_d:"Scan any document with your camera and turn it into a PDF or Word file.",
+    onb2_t:"Smart Hebrew OCR", onb2_d:"Extract text from images — local & free, or Pro-level with a key.",
+    onb3_t:"QR & Barcodes", onb3_d:"Scan codes, links and WiFi in real time.",
+    onb4_t:"It all stays with you", onb4_d:"Documents are stored on-device only. Full privacy.",
+    onb_skip:"Skip", onb_next:"Next", onb_start:"Let's start",
+    priv_title:"Privacy Policy",
+    copied:"✓ Copied", loading:"Loading…", processing:"Processing…",
+    lib_loading:"Loading processing tools…", no_text_found:"No text detected",
+    magic_erase:"Erase marks", enter_text:"Add text", add_signature:"Add signature",
+    clear_sig:"Clear", apply:"Apply",
+  },
+  ru:{
+    _dir:"ltr", app_name:"SkanNest", tagline:"Умный сканер документов",
+    home_sub:"Сканируй, сохраняй, делись — всё на устройстве",
+    t_scan:"Новое сканирование", t_scan_d:"Снять и конвертировать в PDF/Word",
+    t_docs:"Мои документы", t_docs_d:"История, правка, объединение",
+    t_qr:"Сканировать код", t_qr_d:"QR · штрихкод · WiFi",
+    t_ai:"Настройки ИИ", t_ai_d:"OCR и перевод (BYOK)",
+    t_about:"О приложении", t_about_d:"Версия, приватность, отзыв",
+    back:"Назад", settings:"Настройки", cancel:"Отмена", save:"Сохранить", close:"Закрыть",
+    delete:"Удалить", edit:"Изменить", confirm:"Подтвердить", share:"Поделиться", done:"Готово",
+    save_fail:"⚠️ Ошибка сохранения — проверьте память",
+    cam_title:"Новое сканирование", cam_sub:"Поместите документ в рамку",
+    cam_hint:"Автоопределение краёв…", cam_start:"Включить камеру", cam_upload:"Загрузить фото",
+    cam_capture:"Снять", add_page:"Добавить стр.", pages_n:"{n} стр.",
+    auto_shot:"Авто-съёмка при стабильности", filter_color:"Цвет", filter_gray:"Серый",
+    filter_bw:"Ч/Б", filter_sharp:"Чёткий", retake:"Переснять", next_step:"Далее",
+    perspective:"Коррекция перспективы", detecting:"Определение краёв…",
+    save_title:"Сохранить документ", doc_name:"Название", doc_cat:"Категория",
+    cat_general:"Общее", cat_invoice:"Счета", cat_contract:"Договоры",
+    cat_id:"Документы", cat_receipt:"Чеки", cat_other:"Другое",
+    run_ocr:"Извлечь текст (OCR)", ocr_running:"Извлечение текста…", ocr_done:"Текст извлечён",
+    export_pdf:"Экспорт PDF", export_word:"Экспорт Word", export_img:"Экспорт изображений",
+    saved_ok:"✓ Документ сохранён", id_mode:"Режим ID (2 стороны)",
+    docs_title:"Мои документы", docs_sub:"Долгое нажатие для правки",
+    search_docs:"Поиск (включая по тексту)…", no_docs:"Пока нет документов",
+    no_docs_d:"Отсканируйте первый документ", merge_docs:"Объединить",
+    reorder:"Порядок страниц", del_page:"Удалить стр.", pages:"стр.",
+    open_doc:"Открыть", ocr_text:"Распознанный текст", translate:"Перевести",
+    sign:"Подписать", del_doc_q:"Удалить документ?", del_doc_d:"Это необратимо.",
+    qr_title:"Сканировать код", qr_sub:"Наведите камеру на код",
+    qr_start:"Начать", qr_result:"Результат", qr_open:"Открыть ссылку",
+    qr_copy:"Копировать", qr_add_contact:"Добавить контакт", qr_connect_wifi:"Данные WiFi",
+    qr_type_url:"Ссылка", qr_type_text:"Текст", qr_type_wifi:"WiFi сеть",
+    qr_type_contact:"Контакт", qr_type_barcode:"Штрихкод товара",
+    scanning:"Сканирование…", no_camera:"Нет доступа к камере",
+    ai_title:"Настройки ИИ", ai_sub:"Подключите ключ для лучшего OCR",
+    provider:"Провайдер ИИ", key_field:"API-ключ", key_ph:"Вставьте ключ сюда",
+    model:"Модель", refresh_models:"🔄 Обновить модели", test_conn:"Проверить",
+    disconnect:"Отключить", conn_ok:"✓ Подключено", conn_fail:"✗ Ошибка — проверьте ключ",
+    testing:"Проверка…", how_get_key:"Как получить ключ?", watch_video:"🎥 Видео-инструкция",
+    ai_free_note:"Free: локальный OCR (Tesseract). Pro: отличный иврит.",
+    models_refreshed:"✓ Список обновлён", refreshing:"Загрузка моделей…",
+    p_tesseract:"Tesseract (локально)", p_gemini:"Gemini (Google)",
+    p_openai:"OpenAI", p_claude:"Claude (Anthropic)", p_custom:"Свой",
+    about_title:"О приложении", version:"Версия", developer:"Разработчик",
+    platform:"Платформа", storage_loc:"Хранение данных", storage_val:"Только на устройстве",
+    license:"Лицензия", store_link:"Магазин AppNest", share_app:"Поделиться приложением",
+    feedback:"Отзыв", user_guide:"Руководство", privacy_link:"Политика приватности",
+    disclaimer:"Отказ от ответственности", disclaimer_txt:"Результаты OCR и перевода — это только оценки, не профессиональный совет. Проверяйте важные документы.",
+    set_title:"Настройки", username:"Имя пользователя", username_ph:"Ваше имя",
+    language:"Язык", theme:"Тема", mode:"Режим", mode_dark:"Ночь", mode_light:"День",
+    notifications:"Уведомления", app_lock:"Блокировка (PIN)", backup:"JSON-бэкап",
+    restore:"Восстановить", clear_all:"Очистить всё", clear_all_q:"Удалить все данные?",
+    clear_all_d:"Все документы будут удалены навсегда. Есть бэкап?",
+    export_backup:"Экспорт бэкапа", import_backup:"Импорт бэкапа", restored:"✓ Восстановлено",
+    onb1_t:"Добро пожаловать в SkanNest", onb1_d:"Сканируйте документы камерой и превращайте их в PDF или Word.",
+    onb2_t:"Умный OCR", onb2_d:"Извлекайте текст из изображений — бесплатно локально или Pro с ключом.",
+    onb3_t:"QR и штрихкоды", onb3_d:"Сканируйте коды, ссылки и WiFi в реальном времени.",
+    onb4_t:"Всё остаётся у вас", onb4_d:"Документы хранятся только на устройстве.",
+    onb_skip:"Пропустить", onb_next:"Далее", onb_start:"Начать",
+    priv_title:"Политика приватности",
+    copied:"✓ Скопировано", loading:"Загрузка…", processing:"Обработка…",
+    lib_loading:"Загрузка инструментов…", no_text_found:"Текст не найден",
+    magic_erase:"Стереть пятна", enter_text:"Добавить текст", add_signature:"Подпись",
+    clear_sig:"Очистить", apply:"Применить",
+  },
+  es:{
+    _dir:"ltr", app_name:"SkanNest", tagline:"Escáner de documentos inteligente",
+    home_sub:"Escanea, guarda, comparte — todo en el dispositivo",
+    t_scan:"Nuevo escaneo", t_scan_d:"Captura y convierte a PDF/Word",
+    t_docs:"Mis documentos", t_docs_d:"Historial, editar, combinar",
+    t_qr:"Escanear código", t_qr_d:"QR · código de barras · WiFi",
+    t_ai:"Ajustes de IA", t_ai_d:"OCR y traducción (BYOK)",
+    t_about:"Acerca de", t_about_d:"Versión, privacidad, comentarios",
+    back:"Atrás", settings:"Ajustes", cancel:"Cancelar", save:"Guardar", close:"Cerrar",
+    delete:"Eliminar", edit:"Editar", confirm:"Confirmar", share:"Compartir", done:"Listo",
+    save_fail:"⚠️ Error al guardar — revisa el espacio",
+    cam_title:"Nuevo escaneo", cam_sub:"Coloca el documento en el marco",
+    cam_hint:"Detectando bordes…", cam_start:"Abrir cámara", cam_upload:"Subir imagen",
+    cam_capture:"Capturar", add_page:"Añadir página", pages_n:"{n} páginas",
+    auto_shot:"Captura automática al estabilizar", filter_color:"Color", filter_gray:"Gris",
+    filter_bw:"B/N", filter_sharp:"Nítido", retake:"Repetir", next_step:"Continuar",
+    perspective:"Corrección de perspectiva", detecting:"Detectando bordes…",
+    save_title:"Guardar documento", doc_name:"Nombre", doc_cat:"Categoría",
+    cat_general:"General", cat_invoice:"Facturas", cat_contract:"Contratos",
+    cat_id:"Identificaciones", cat_receipt:"Recibos", cat_other:"Otro",
+    run_ocr:"Extraer texto (OCR)", ocr_running:"Extrayendo texto…", ocr_done:"Texto extraído",
+    export_pdf:"Exportar PDF", export_word:"Exportar Word", export_img:"Exportar imágenes",
+    saved_ok:"✓ Documento guardado", id_mode:"Modo ID (2 lados)",
+    docs_title:"Mis documentos", docs_sub:"Mantén pulsado para editar",
+    search_docs:"Buscar (incl. dentro del texto)…", no_docs:"Aún no hay documentos",
+    no_docs_d:"Escanea tu primer documento", merge_docs:"Combinar",
+    reorder:"Ordenar páginas", del_page:"Eliminar página", pages:"páginas",
+    open_doc:"Abrir", ocr_text:"Texto reconocido", translate:"Traducir",
+    sign:"Firmar", del_doc_q:"¿Eliminar este documento?", del_doc_d:"No se puede deshacer.",
+    qr_title:"Escanear código", qr_sub:"Apunta la cámara al código",
+    qr_start:"Empezar", qr_result:"Resultado", qr_open:"Abrir enlace",
+    qr_copy:"Copiar", qr_add_contact:"Añadir contacto", qr_connect_wifi:"Datos WiFi",
+    qr_type_url:"Enlace", qr_type_text:"Texto", qr_type_wifi:"Red WiFi",
+    qr_type_contact:"Contacto", qr_type_barcode:"Código de barras",
+    scanning:"Escaneando…", no_camera:"Sin acceso a la cámara",
+    ai_title:"Ajustes de IA", ai_sub:"Conecta una clave para mejor OCR",
+    provider:"Proveedor de IA", key_field:"Clave API", key_ph:"Pega tu clave aquí",
+    model:"Modelo", refresh_models:"🔄 Actualizar modelos", test_conn:"Probar conexión",
+    disconnect:"Desconectar", conn_ok:"✓ Conectado", conn_fail:"✗ Falló — revisa la clave",
+    testing:"Probando…", how_get_key:"¿Cómo obtener una clave?", watch_video:"🎥 Video tutorial",
+    ai_free_note:"Free: OCR local (Tesseract). Pro: excelente en hebreo.",
+    models_refreshed:"✓ Lista actualizada", refreshing:"Obteniendo modelos…",
+    p_tesseract:"Tesseract (local)", p_gemini:"Gemini (Google)",
+    p_openai:"OpenAI", p_claude:"Claude (Anthropic)", p_custom:"Personalizado",
+    about_title:"Acerca de", version:"Versión", developer:"Desarrollador",
+    platform:"Plataforma", storage_loc:"Almacenamiento", storage_val:"Solo en el dispositivo",
+    license:"Licencia", store_link:"Tienda AppNest", share_app:"Compartir la app",
+    feedback:"Enviar comentarios", user_guide:"Guía de usuario", privacy_link:"Política de privacidad",
+    disclaimer:"Aviso legal", disclaimer_txt:"Los resultados de OCR y traducción son solo estimaciones, no asesoramiento profesional. Verifica documentos importantes.",
+    set_title:"Ajustes", username:"Nombre de usuario", username_ph:"Tu nombre",
+    language:"Idioma", theme:"Tema", mode:"Modo", mode_dark:"Noche", mode_light:"Día",
+    notifications:"Notificaciones", app_lock:"Bloqueo (PIN)", backup:"Copia JSON",
+    restore:"Restaurar copia", clear_all:"Borrar todo", clear_all_q:"¿Eliminar todos los datos?",
+    clear_all_d:"Todos los documentos se eliminarán permanentemente. ¿Tienes copia?",
+    export_backup:"Exportar copia", import_backup:"Importar copia", restored:"✓ Restaurado",
+    onb1_t:"Bienvenido a SkanNest", onb1_d:"Escanea cualquier documento y conviértelo en PDF o Word.",
+    onb2_t:"OCR inteligente", onb2_d:"Extrae texto de imágenes — gratis local o Pro con clave.",
+    onb3_t:"QR y códigos de barras", onb3_d:"Escanea códigos, enlaces y WiFi en tiempo real.",
+    onb4_t:"Todo se queda contigo", onb4_d:"Los documentos se guardan solo en el dispositivo.",
+    onb_skip:"Saltar", onb_next:"Siguiente", onb_start:"Empezar",
+    priv_title:"Política de privacidad",
+    copied:"✓ Copiado", loading:"Cargando…", processing:"Procesando…",
+    lib_loading:"Cargando herramientas…", no_text_found:"No se detectó texto",
+    magic_erase:"Borrar manchas", enter_text:"Añadir texto", add_signature:"Firma",
+    clear_sig:"Limpiar", apply:"Aplicar",
+  },
+  ar:{
+    _dir:"rtl", app_name:"SkanNest", tagline:"ماسح مستندات ذكي",
+    home_sub:"امسح، احفظ، شارك — كل شيء على الجهاز",
+    t_scan:"مسح جديد", t_scan_d:"التقط وحوّل إلى PDF/Word",
+    t_docs:"مستنداتي", t_docs_d:"السجل، التعديل، الدمج",
+    t_qr:"مسح رمز", t_qr_d:"QR · باركود · WiFi",
+    t_ai:"إعدادات الذكاء", t_ai_d:"OCR وترجمة (BYOK)",
+    t_about:"حول", t_about_d:"الإصدار، الخصوصية، ملاحظات",
+    back:"رجوع", settings:"الإعدادات", cancel:"إلغاء", save:"حفظ", close:"إغلاق",
+    delete:"حذف", edit:"تعديل", confirm:"تأكيد", share:"مشاركة", done:"تم",
+    save_fail:"⚠️ فشل الحفظ — تحقق من المساحة",
+    cam_title:"مسح جديد", cam_sub:"ضع المستند داخل الإطار",
+    cam_hint:"كشف الحواف تلقائياً…", cam_start:"تشغيل الكاميرا", cam_upload:"رفع صورة",
+    cam_capture:"التقاط", add_page:"إضافة صفحة", pages_n:"{n} صفحات",
+    auto_shot:"التقاط تلقائي عند الثبات", filter_color:"ملون", filter_gray:"رمادي",
+    filter_bw:"أبيض وأسود", filter_sharp:"حاد", retake:"إعادة", next_step:"متابعة",
+    perspective:"تصحيح المنظور", detecting:"كشف الحواف…",
+    save_title:"حفظ المستند", doc_name:"اسم المستند", doc_cat:"الفئة",
+    cat_general:"عام", cat_invoice:"فواتير", cat_contract:"عقود",
+    cat_id:"هويات", cat_receipt:"إيصالات", cat_other:"أخرى",
+    run_ocr:"استخراج النص (OCR)", ocr_running:"جارٍ استخراج النص…", ocr_done:"تم استخراج النص",
+    export_pdf:"تصدير PDF", export_word:"تصدير Word", export_img:"تصدير الصور",
+    saved_ok:"✓ تم حفظ المستند", id_mode:"وضع الهوية (وجهان)",
+    docs_title:"مستنداتي", docs_sub:"اضغط مطولاً للتعديل",
+    search_docs:"بحث (بما في ذلك داخل النص)…", no_docs:"لا توجد مستندات بعد",
+    no_docs_d:"امسح مستندك الأول", merge_docs:"دمج المستندات",
+    reorder:"ترتيب الصفحات", del_page:"حذف صفحة", pages:"صفحات",
+    open_doc:"فتح", ocr_text:"النص المُتعرَّف", translate:"ترجمة",
+    sign:"توقيع", del_doc_q:"حذف هذا المستند؟", del_doc_d:"لا يمكن التراجع.",
+    qr_title:"مسح رمز", qr_sub:"وجّه الكاميرا نحو الرمز",
+    qr_start:"بدء المسح", qr_result:"النتيجة", qr_open:"فتح الرابط",
+    qr_copy:"نسخ", qr_add_contact:"إضافة جهة اتصال", qr_connect_wifi:"بيانات WiFi",
+    qr_type_url:"رابط", qr_type_text:"نص", qr_type_wifi:"شبكة WiFi",
+    qr_type_contact:"جهة اتصال", qr_type_barcode:"باركود منتج",
+    scanning:"جارٍ المسح…", no_camera:"لا يوجد وصول للكاميرا",
+    ai_title:"إعدادات الذكاء", ai_sub:"اربط مفتاحاً لأفضل جودة OCR",
+    provider:"مزود الذكاء", key_field:"مفتاح API", key_ph:"الصق المفتاح هنا",
+    model:"النموذج", refresh_models:"🔄 تحديث النماذج", test_conn:"اختبار الاتصال",
+    disconnect:"قطع", conn_ok:"✓ متصل", conn_fail:"✗ فشل — تحقق من المفتاح",
+    testing:"جارٍ الاختبار…", how_get_key:"كيف تحصل على مفتاح؟", watch_video:"🎥 فيديو شرح",
+    ai_free_note:"Free: OCR محلي (Tesseract). Pro: عربية وعبرية ممتازة.",
+    models_refreshed:"✓ تم تحديث القائمة", refreshing:"جارٍ جلب النماذج…",
+    p_tesseract:"Tesseract (محلي)", p_gemini:"Gemini (Google)",
+    p_openai:"OpenAI", p_claude:"Claude (Anthropic)", p_custom:"مخصص",
+    about_title:"حول", version:"الإصدار", developer:"المطور",
+    platform:"المنصة", storage_loc:"تخزين البيانات", storage_val:"على الجهاز فقط",
+    license:"الترخيص", store_link:"متجر AppNest", share_app:"شارك التطبيق",
+    feedback:"إرسال ملاحظات", user_guide:"دليل المستخدم", privacy_link:"سياسة الخصوصية",
+    disclaimer:"إخلاء مسؤولية", disclaimer_txt:"جميع نتائج OCR والترجمة تقديرية فقط وليست نصيحة مهنية. تحقق من المستندات المهمة.",
+    set_title:"الإعدادات", username:"اسم المستخدم", username_ph:"اسمك",
+    language:"اللغة", theme:"السمة", mode:"الوضع", mode_dark:"ليلي", mode_light:"نهاري",
+    notifications:"الإشعارات", app_lock:"قفل التطبيق (PIN)", backup:"نسخة JSON",
+    restore:"استعادة", clear_all:"مسح الكل", clear_all_q:"حذف كل البيانات؟",
+    clear_all_d:"ستُحذف كل المستندات نهائياً. هل لديك نسخة احتياطية؟",
+    export_backup:"تصدير نسخة", import_backup:"استيراد نسخة", restored:"✓ تمت الاستعادة",
+    onb1_t:"مرحباً بك في SkanNest", onb1_d:"امسح أي مستند بالكاميرا وحوّله إلى PDF أو Word.",
+    onb2_t:"OCR ذكي", onb2_d:"استخرج النص من الصور — مجاناً محلياً أو Pro بمفتاح.",
+    onb3_t:"QR وباركود", onb3_d:"امسح الرموز والروابط وWiFi فوراً.",
+    onb4_t:"كل شيء يبقى معك", onb4_d:"تُحفظ المستندات على الجهاز فقط.",
+    onb_skip:"تخطي", onb_next:"التالي", onb_start:"لنبدأ",
+    priv_title:"سياسة الخصوصية",
+    copied:"✓ تم النسخ", loading:"جارٍ التحميل…", processing:"جارٍ المعالجة…",
+    lib_loading:"تحميل أدوات المعالجة…", no_text_found:"لم يُكتشف نص",
+    magic_erase:"مسح البقع", enter_text:"إضافة نص", add_signature:"توقيع",
+    clear_sig:"مسح", apply:"تطبيق",
+  }
+};
+
+
+/* ---------- App state ---------- */
+let state = {
+  lang:"he", theme:"gold", mode:"dark", username:"",
+  docs:[], // {id,name,cat,pages:[dataURL],ocr:"",created,fav}
+  ai:{ provider:"tesseract", key:"", model:"", models:[] },
+  onboarded:false
+};
+
+function loadState(){
+  try{
+    const raw = Store.get(STORE_KEY);
+    if(raw){ const d=JSON.parse(raw); state = {...state, ...d, ai:{...state.ai, ...(d.ai||{})}}; }
+  }catch(e){ console.warn("load failed",e); }
+  migrate();
+}
+function saveState(){ Store.set(STORE_KEY, JSON.stringify(state)); }
+
+/* ---------- Migration: purge stale hard-coded model names (golden rule) ---------- */
+function migrate(){
+  const stale = ["gemini-2.5-flash","gemini-2.0-flash","gemini-1.5-flash","gemini-1.5-pro","gemini-pro"];
+  if(state.ai && stale.includes(state.ai.model)){
+    state.ai.model = ""; // will fall back to current default
+    saveState();
+  }
+}
+
+/* ---------- i18n ---------- */
+function T(key, vars){
+  const L = LANG[state.lang] || LANG.en;
+  let s = L[key] !== undefined ? L[key] : (LANG.en[key] !== undefined ? LANG.en[key] : key);
+  if(vars) for(const k in vars) s = s.replace("{"+k+"}", vars[k]);
+  return s;
+}
+function isRTL(){ return (LANG[state.lang]||LANG.en)._dir === "rtl"; }
+
+/* ---------- Theme / mode ---------- */
+function applyTheme(){
+  const html = document.documentElement;
+  html.setAttribute("data-theme", state.theme);
+  html.setAttribute("data-mode", state.mode);
+  html.setAttribute("lang", state.lang);
+  html.setAttribute("dir", isRTL()?"rtl":"ltr");
+  const tc = state.mode==="dark" ? "#0a0a0a" : "#f4f1e9";
+  document.querySelector('meta[name=theme-color]').setAttribute("content", tc);
+}
+
+/* ---------- Toast ---------- */
+let toastTimer;
+function toast(msg){
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove("show"), 2600);
+}
+
+/* ---------- Modal helper ---------- */
+function showModal(html){
+  const root = document.getElementById("modalRoot");
+  root.innerHTML = `<div class="modal-bg open" onclick="if(event.target===this)closeModal()"><div class="modal">${html}</div></div>`;
+}
+function closeModal(){ document.getElementById("modalRoot").innerHTML = ""; }
+
+/* ---------- Screen router ---------- */
+let currentScreen = "home";
+const screens = ["home","scan","docs","qr","ai","about","settings","privacy","docview"];
+function go(screen, arg){
+  currentScreen = screen;
+  // stop camera when leaving camera screens
+  if(screen!=="scan") stopCamera();
+  if(screen!=="qr") stopQR();
+  renderApp(arg);
+  window.scrollTo(0,0);
+}
+
+/* ---------- Top bar ---------- */
+function topBar(){
+  const connected = state.ai.provider!=="tesseract" && state.ai.key;
+  return `<div class="topbar">
+    <button class="icon-btn" onclick="toggleMode()" title="${T('mode')}">${state.mode==='dark'?'☀️':'🌙'}</button>
+    <h1>SkanNest</h1>
+    <span class="status-dot ${connected?'ok':''}" title="${connected?T('conn_ok'):T('disconnect')}"></span>
+    <button class="icon-btn" onclick="openThemePicker()" title="${T('theme')}">🎨</button>
+    <button class="icon-btn" onclick="go('settings')" title="${T('settings')}">⚙️</button>
+  </div>`;
+}
+function toggleMode(){ state.mode = state.mode==="dark"?"light":"dark"; saveState(); applyTheme(); renderApp(); }
+
+/* ---------- Theme picker ---------- */
+function openThemePicker(){
+  const themes = [["gold","#d4af37"],["emerald","#2ecc71"],["sapphire","#4aa3ff"],["ruby","#e74c6c"],["amethyst","#b57edc"]];
+  showModal(`<h3>${T('theme')}</h3>
+    <div class="theme-swatches">
+      ${themes.map(([id,c])=>`<div class="sw ${state.theme===id?'on':''}" style="background:${c}" onclick="setTheme('${id}')"></div>`).join("")}
+    </div>
+    <div class="seg" style="margin-top:18px">
+      <button class="${state.mode==='dark'?'on':''}" onclick="setMode('dark')">🌙 ${T('mode_dark')}</button>
+      <button class="${state.mode==='light'?'on':''}" onclick="setMode('light')">☀️ ${T('mode_light')}</button>
+    </div>
+    <button class="btn" style="margin-top:16px" onclick="closeModal()">${T('close')}</button>`);
+}
+function setTheme(id){ state.theme=id; saveState(); applyTheme(); openThemePicker(); }
+function setMode(m){ state.mode=m; saveState(); applyTheme(); openThemePicker(); }
+
+/* ---------- HOME ---------- */
+function renderHome(){
+  return `${topBar()}
+  <div class="screen active">
+    <div class="hero">
+      <div class="logo">📷</div>
+      <h2>${T('app_name')}</h2>
+      <p>${T('home_sub')}</p>
+    </div>
+    <div class="tiles">
+      <button class="tile primary" onclick="go('scan')">
+        <span class="ico">📷</span><span class="lbl">${T('t_scan')}</span>
+        <span class="desc">${T('t_scan_d')}</span>
+      </button>
+      <button class="tile" onclick="go('docs')">
+        <span class="ico">📄</span><span class="lbl">${T('t_docs')}</span>
+        <span class="desc">${T('t_docs_d')}</span>
+      </button>
+      <button class="tile" onclick="go('qr')">
+        <span class="ico">🔳</span><span class="lbl">${T('t_qr')}</span>
+        <span class="desc">${T('t_qr_d')}</span>
+      </button>
+      <button class="tile" onclick="go('ai')">
+        <span class="ico">⚙️</span><span class="lbl">${T('t_ai')}</span>
+        <span class="desc">${T('t_ai_d')}</span>
+      </button>
+      <button class="tile" onclick="go('about')">
+        <span class="ico">ℹ️</span><span class="lbl">${T('t_about')}</span>
+        <span class="desc">${T('t_about_d')}</span>
+      </button>
+    </div>
+    <div class="badge-foot">Made with <span class="g">AppNest</span> · v${VERSION}</div>
+  </div>`;
+}
+
+/* ---------- SETTINGS ---------- */
+function renderSettings(){
+  const langs = [["he","עברית"],["en","English"],["ru","Русский"],["es","Español"],["ar","العربية"]];
+  return `${topBar()}
+  <div class="screen active">
+    <button class="back-btn" onclick="go('home')">${isRTL()?'→':'←'} ${T('back')}</button>
+    <h2 class="screen-title">${T('set_title')}</h2>
+    <div class="card">
+      <label class="fld">${T('username')}</label>
+      <input type="text" id="setUsername" value="${esc(state.username)}" placeholder="${T('username_ph')}" oninput="state.username=this.value;saveState()">
+      <label class="fld">${T('language')}</label>
+      <select id="setLang" onchange="setLang(this.value)">
+        ${langs.map(([id,n])=>`<option value="${id}" ${state.lang===id?'selected':''}>${n}</option>`).join("")}
+      </select>
+      <label class="fld">${T('theme')}</label>
+      <button class="btn outline" onclick="openThemePicker()">🎨 ${T('theme')} / ${T('mode')}</button>
+    </div>
+    <div class="card">
+      <h3>${T('backup')}</h3>
+      <div class="btn-row">
+        <button class="btn secondary" onclick="exportBackup()">⬇️ ${T('export_backup')}</button>
+        <button class="btn secondary" onclick="document.getElementById('importFile').click()">⬆️ ${T('import_backup')}</button>
+      </div>
+      <input type="file" id="importFile" accept="application/json" class="hidden" onchange="importBackup(event)">
+    </div>
+    <div class="card">
+      <h3 style="color:var(--danger)">${T('clear_all')}</h3>
+      <button class="btn danger" onclick="confirmClearAll()">🗑️ ${T('clear_all')}</button>
+    </div>
+    <div class="badge-foot">v${VERSION} · <span class="g">AppNest</span></div>
+  </div>`;
+}
+function setLang(l){ state.lang=l; saveState(); applyTheme(); renderApp(); }
+
+/* ---------- Backup / restore ---------- */
+function exportBackup(){
+  const data = JSON.stringify({...state, _exported:new Date().toISOString(), _by:state.username||"SkanNest"}, null, 2);
+  const blob = new Blob([data],{type:"application/json"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href=url; a.download=`skannest_backup_${Date.now()}.json`; a.click();
+  URL.revokeObjectURL(url);
+  toast(T('done'));
+}
+function importBackup(ev){
+  const f = ev.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = e=>{
+    try{
+      const d = JSON.parse(e.target.result);
+      showModal(`<h3>${T('restore')}</h3><p style="color:var(--text-dim)">${T('clear_all_d')}</p>
+        <div class="btn-row">
+          <button class="btn secondary" onclick="closeModal()">${T('cancel')}</button>
+          <button class="btn" onclick='doRestore(${JSON.stringify(JSON.stringify(d))})'>${T('confirm')}</button>
+        </div>`);
+    }catch(err){ toast("⚠️ "+err.message); }
+  };
+  r.readAsText(f);
+  ev.target.value="";
+}
+function doRestore(jsonStr){
+  try{
+    const d = JSON.parse(jsonStr);
+    state = {...state, ...d};
+    migrate(); saveState(); applyTheme(); closeModal(); go('home');
+    toast(T('restored'));
+  }catch(e){ toast("⚠️ "+e.message); }
+}
+function confirmClearAll(){
+  showModal(`<h3 style="color:var(--danger)">${T('clear_all_q')}</h3>
+    <p style="color:var(--text-dim)">${T('clear_all_d')}</p>
+    <div class="btn-row">
+      <button class="btn secondary" onclick="closeModal()">${T('cancel')}</button>
+      <button class="btn danger" onclick="doClearAll()">${T('confirm')}</button>
+    </div>`);
+}
+function doClearAll(){
+  Store.del(STORE_KEY);
+  state.docs=[]; saveState(); closeModal(); go('home'); toast(T('done'));
+}
+
+/* ---------- Onboarding ---------- */
+let onbStep = 0;
+function renderOnboarding(){
+  const steps = [
+    ["📷", T('onb1_t'), T('onb1_d')],
+    ["🔤", T('onb2_t'), T('onb2_d')],
+    ["🔳", T('onb3_t'), T('onb3_d')],
+    ["🔒", T('onb4_t'), T('onb4_d')],
+  ];
+  const [ico,title,desc] = steps[onbStep];
+  const last = onbStep === steps.length-1;
+  return `<div class="screen active" style="min-height:80vh;display:flex;flex-direction:column;justify-content:center;text-align:center">
+    <div style="font-size:72px;margin-bottom:10px">${ico}</div>
+    <h2 class="screen-title" style="text-align:center">${title}</h2>
+    <p style="color:var(--text-dim);font-size:16px;max-width:340px;margin:8px auto 0;line-height:1.6">${desc}</p>
+    <div class="onb-dots">${steps.map((_,i)=>`<span class="${i===onbStep?'on':''}"></span>`).join("")}</div>
+    <div style="max-width:340px;margin:20px auto 0;width:100%">
+      ${last
+        ? `<button class="btn" onclick="finishOnboarding()">${T('onb_start')}</button>`
+        : `<div class="btn-row">
+             <button class="btn secondary" onclick="finishOnboarding()">${T('onb_skip')}</button>
+             <button class="btn" onclick="onbNext()">${T('onb_next')} ${isRTL()?'←':'→'}</button>
+           </div>`}
+    </div>
+  </div>`;
+}
+function onbNext(){ onbStep++; renderApp(); }
+function finishOnboarding(){ state.onboarded=true; saveState(); go('home'); }
+
+/* ---------- utils ---------- */
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function fmtDate(ts){ try{ return new Date(ts).toLocaleDateString(state.lang==='he'?'he-IL':state.lang==='ar'?'ar':state.lang, {year:'numeric',month:'short',day:'numeric'}); }catch(e){ return ""; } }
+async function copyText(t){ try{ await navigator.clipboard.writeText(t); toast(T('copied')); }catch(e){ toast("⚠️"); } }
+
+
+/* ============ CAMERA / SCAN module ============ */
+let camStream = null;
+let cvReady = false;
+let scanPages = [];      // captured page dataURLs (processed)
+let currentFilter = "color";
+let autoCapture = false;
+let edgeLoopId = null;
+let lastCapturedRaw = null;
+
+/* Lazy-load OpenCV.js only when needed */
+function loadOpenCV(){
+  return new Promise((resolve)=>{
+    if(window.cv && window.cv.Mat){ cvReady=true; return resolve(true); }
+    if(document.getElementById("cvScript")){
+      const check=setInterval(()=>{ if(window.cv&&window.cv.Mat){clearInterval(check);cvReady=true;resolve(true);} },200);
+      return;
+    }
+    const s = document.createElement("script");
+    s.id="cvScript";
+    s.src="https://docs.opencv.org/4.10.0/opencv.js";
+    s.async=true;
+    s.onload=()=>{
+      if(window.cv && window.cv.then){ window.cv.then(()=>{cvReady=true;resolve(true);}); }
+      else { const c=setInterval(()=>{ if(window.cv&&window.cv.Mat){clearInterval(c);cvReady=true;resolve(true);} },200); }
+    };
+    s.onerror=()=>{ cvReady=false; resolve(false); };
+    document.body.appendChild(s);
+  });
+}
+
+function renderScan(){
+  return `${topBar()}
+  <div class="screen active">
+    <button class="back-btn" onclick="go('home')">${isRTL()?'→':'←'} ${T('back')}</button>
+    <h2 class="screen-title">${T('cam_title')}</h2>
+    <p class="screen-sub">${T('cam_sub')}</p>
+
+    <div id="camArea">
+      <div class="cam-stage" id="camStage">
+        <video id="video" playsinline autoplay muted></video>
+        <canvas id="edgeOverlay"></canvas>
+        <div class="cam-hint" id="camHint"></div>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;justify-content:center;margin:12px 0;color:var(--text-dim);font-size:14px">
+        <input type="checkbox" id="autoCap" style="width:auto" onchange="autoCapture=this.checked">
+        ${T('auto_shot')}
+      </label>
+      <button class="shutter" id="shutterBtn" onclick="capturePage()"></button>
+      <div class="btn-row">
+        <button class="btn secondary" onclick="startCamera()">📷 ${T('cam_start')}</button>
+        <button class="btn secondary" onclick="document.getElementById('imgUpload').click()">🖼️ ${T('cam_upload')}</button>
+      </div>
+      <input type="file" id="imgUpload" accept="image/*" class="hidden" onchange="handleUpload(event)">
+      <label style="display:flex;align-items:center;gap:8px;justify-content:center;margin:14px 0 0;color:var(--text-dim);font-size:14px">
+        <input type="checkbox" id="idMode" style="width:auto">
+        🪪 ${T('id_mode')}
+      </label>
+    </div>
+
+    <div id="pageStrip" class="page-strip"></div>
+    <div id="scanActions"></div>
+  </div>`;
+}
+
+async function startCamera(){
+  stopCamera();
+  const hint = document.getElementById("camHint");
+  try{
+    camStream = await navigator.mediaDevices.getUserMedia({
+      video:{ facingMode:{ideal:"environment"}, width:{ideal:1920}, height:{ideal:1080} }, audio:false
+    });
+    const v = document.getElementById("video");
+    v.srcObject = camStream;
+    await v.play();
+    hint.textContent = T('cam_hint');
+    // lazy load opencv for edge detection in background
+    loadOpenCV().then(ok=>{ if(ok) startEdgeLoop(); });
+  }catch(e){
+    hint.textContent = T('no_camera');
+    toast(T('no_camera'));
+  }
+}
+
+function stopCamera(){
+  if(edgeLoopId){ cancelAnimationFrame(edgeLoopId); edgeLoopId=null; }
+  if(camStream){ camStream.getTracks().forEach(t=>t.stop()); camStream=null; }
+}
+
+/* Real-time edge detection overlay + auto-capture */
+let steadyFrames = 0;
+function startEdgeLoop(){
+  const v = document.getElementById("video");
+  const overlay = document.getElementById("edgeOverlay");
+  if(!v || !overlay) return;
+  const octx = overlay.getContext("2d");
+  const work = document.createElement("canvas");
+
+  function loop(){
+    if(!camStream || !v.videoWidth){ edgeLoopId=requestAnimationFrame(loop); return; }
+    overlay.width = v.clientWidth; overlay.height = v.clientHeight;
+    const scale = 0.4;
+    work.width = v.videoWidth*scale; work.height = v.videoHeight*scale;
+    work.getContext("2d").drawImage(v,0,0,work.width,work.height);
+    let quad=null;
+    try{ quad = detectQuad(work); }catch(e){}
+    octx.clearRect(0,0,overlay.width,overlay.height);
+    if(quad){
+      const sx = overlay.width/work.width, sy = overlay.height/work.height;
+      octx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--gold')||'#d4af37';
+      octx.lineWidth = 3; octx.beginPath();
+      quad.forEach((p,i)=>{ const x=p.x*sx,y=p.y*sy; i?octx.lineTo(x,y):octx.moveTo(x,y); });
+      octx.closePath(); octx.stroke();
+      octx.fillStyle="rgba(212,175,55,.12)"; octx.fill();
+      steadyFrames++;
+      if(autoCapture && steadyFrames>18){ steadyFrames=0; capturePage(); }
+    } else { steadyFrames=0; }
+    edgeLoopId=requestAnimationFrame(loop);
+  }
+  loop();
+}
+
+/* Detect document quadrilateral using OpenCV */
+function detectQuad(canvas){
+  if(!cvReady || !window.cv) return null;
+  const cv = window.cv;
+  let src = cv.imread(canvas);
+  let gray = new cv.Mat(), blur = new cv.Mat(), edges = new cv.Mat();
+  let contours = new cv.MatVector(), hier = new cv.Mat();
+  let result = null;
+  try{
+    cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+    cv.GaussianBlur(gray, blur, new cv.Size(5,5), 0);
+    cv.Canny(blur, edges, 50, 150);
+    cv.dilate(edges, edges, cv.Mat.ones(3,3,cv.CV_8U));
+    cv.findContours(edges, contours, hier, cv.RETR_LIST, cv.CHAIN_APPROX_SIMPLE);
+    let maxArea=0, best=null;
+    const imgArea = canvas.width*canvas.height;
+    for(let i=0;i<contours.size();i++){
+      const cnt = contours.get(i);
+      const area = cv.contourArea(cnt);
+      if(area > imgArea*0.15){
+        const peri = cv.arcLength(cnt, true);
+        let approx = new cv.Mat();
+        cv.approxPolyDP(cnt, approx, 0.02*peri, true);
+        if(approx.rows===4 && area>maxArea){
+          maxArea=area;
+          if(best) best.delete();
+          best = approx;
+        } else approx.delete();
+      }
+      cnt.delete();
+    }
+    if(best){
+      result = [];
+      for(let i=0;i<4;i++) result.push({x:best.data32S[i*2], y:best.data32S[i*2+1]});
+      result = orderCorners(result);
+      best.delete();
+    }
+  }finally{
+    src.delete();gray.delete();blur.delete();edges.delete();contours.delete();hier.delete();
+  }
+  return result;
+}
+
+function orderCorners(pts){
+  // order: TL, TR, BR, BL
+  const sum = pts.map(p=>p.x+p.y), diff = pts.map(p=>p.y-p.x);
+  return [
+    pts[sum.indexOf(Math.min(...sum))],
+    pts[diff.indexOf(Math.min(...diff))],
+    pts[sum.indexOf(Math.max(...sum))],
+    pts[diff.indexOf(Math.max(...diff))],
+  ];
+}
+
+/* Warp perspective to flatten the document */
+function warpDocument(sourceCanvas, quad){
+  if(!cvReady || !window.cv || !quad) return sourceCanvas;
+  const cv = window.cv;
+  let src = cv.imread(sourceCanvas);
+  const [tl,tr,br,bl] = quad;
+  const wTop = Math.hypot(tr.x-tl.x, tr.y-tl.y);
+  const wBot = Math.hypot(br.x-bl.x, br.y-bl.y);
+  const hL = Math.hypot(bl.x-tl.x, bl.y-tl.y);
+  const hR = Math.hypot(br.x-tr.x, br.y-tr.y);
+  const W = Math.max(wTop,wBot)|0, H = Math.max(hL,hR)|0;
+  if(W<50||H<50){ src.delete(); return sourceCanvas; }
+  let dst = new cv.Mat();
+  const srcTri = cv.matFromArray(4,1,cv.CV_32FC2,[tl.x,tl.y,tr.x,tr.y,br.x,br.y,bl.x,bl.y]);
+  const dstTri = cv.matFromArray(4,1,cv.CV_32FC2,[0,0,W,0,W,H,0,H]);
+  const M = cv.getPerspectiveTransform(srcTri, dstTri);
+  cv.warpPerspective(src, dst, M, new cv.Size(W,H));
+  const out = document.createElement("canvas");
+  out.width=W; out.height=H;
+  cv.imshow(out, dst);
+  src.delete();dst.delete();srcTri.delete();dstTri.delete();M.delete();
+  return out;
+}
+
+/* Capture a page from video (or from uploaded image) */
+async function capturePage(source){
+  let baseCanvas;
+  if(source){ baseCanvas = source; }
+  else {
+    const v = document.getElementById("video");
+    if(!v || !v.videoWidth){ toast(T('no_camera')); return; }
+    baseCanvas = document.createElement("canvas");
+    baseCanvas.width=v.videoWidth; baseCanvas.height=v.videoHeight;
+    baseCanvas.getContext("2d").drawImage(v,0,0);
+  }
+  // try to detect & warp
+  let processed = baseCanvas;
+  if(cvReady){
+    const small = document.createElement("canvas");
+    const sc = 0.5; small.width=baseCanvas.width*sc; small.height=baseCanvas.height*sc;
+    small.getContext("2d").drawImage(baseCanvas,0,0,small.width,small.height);
+    let quad=null; try{ quad=detectQuad(small); }catch(e){}
+    if(quad){ const full=quad.map(p=>({x:p.x/sc,y:p.y/sc})); processed = warpDocument(baseCanvas, full); }
+  }
+  lastCapturedRaw = processed;
+  const dataUrl = applyFilterToCanvas(processed, currentFilter);
+  scanPages.push(dataUrl);
+  renderPageStrip();
+  renderScanActions();
+  navigator.vibrate && navigator.vibrate(40);
+}
+
+function handleUpload(ev){
+  const f = ev.target.files[0]; if(!f) return;
+  const img = new Image();
+  img.onload = ()=>{
+    const c = document.createElement("canvas");
+    c.width=img.naturalWidth; c.height=img.naturalHeight;
+    c.getContext("2d").drawImage(img,0,0);
+    loadOpenCV().then(()=>capturePage(c));
+  };
+  img.src = URL.createObjectURL(f);
+  ev.target.value="";
+}
+
+/* Image filters */
+function applyFilterToCanvas(canvas, filter){
+  const c = document.createElement("canvas");
+  c.width=canvas.width; c.height=canvas.height;
+  const ctx = c.getContext("2d");
+  ctx.drawImage(canvas,0,0);
+  if(filter==="color"){ return c.toDataURL("image/jpeg",0.9); }
+  const img = ctx.getImageData(0,0,c.width,c.height);
+  const d = img.data;
+  if(filter==="gray"){
+    for(let i=0;i<d.length;i+=4){ const g=0.3*d[i]+0.59*d[i+1]+0.11*d[i+2]; d[i]=d[i+1]=d[i+2]=g; }
+  } else if(filter==="bw"){
+    // adaptive-ish threshold
+    for(let i=0;i<d.length;i+=4){ const g=0.3*d[i]+0.59*d[i+1]+0.11*d[i+2]; const v=g>135?255:0; d[i]=d[i+1]=d[i+2]=v; }
+  } else if(filter==="sharp"){
+    for(let i=0;i<d.length;i+=4){
+      for(let k=0;k<3;k++){ let val=d[i+k]; val=((val/255-0.5)*1.4+0.5)*255; d[i+k]=Math.max(0,Math.min(255,val)); }
+    }
+  }
+  ctx.putImageData(img,0,0);
+  return c.toDataURL("image/jpeg",0.9);
+}
+
+function setFilter(f){
+  currentFilter=f;
+  if(lastCapturedRaw && scanPages.length){
+    scanPages[scanPages.length-1] = applyFilterToCanvas(lastCapturedRaw, f);
+    renderPageStrip();
+  }
+  renderScanActions();
+}
+
+function renderPageStrip(){
+  const el = document.getElementById("pageStrip");
+  if(!el) return;
+  if(!scanPages.length){ el.innerHTML=""; return; }
+  el.innerHTML = scanPages.map((p,i)=>`<img src="${p}" onclick="removeScanPage(${i})" title="${T('del_page')}">`).join("")
+    + `<span class="count">${T('pages_n',{n:scanPages.length})}</span>`;
+}
+function removeScanPage(i){ scanPages.splice(i,1); renderPageStrip(); renderScanActions(); }
+
+function renderScanActions(){
+  const el = document.getElementById("scanActions");
+  if(!el) return;
+  if(!scanPages.length){ el.innerHTML=""; return; }
+  const filters = [["color",T('filter_color')],["gray",T('filter_gray')],["bw",T('filter_bw')],["sharp",T('filter_sharp')]];
+  el.innerHTML = `
+    <div class="filter-row">
+      ${filters.map(([id,n])=>`<button class="filter-btn ${currentFilter===id?'active':''}" onclick="setFilter('${id}')">${n}</button>`).join("")}
+    </div>
+    <button class="btn" onclick="openSaveDoc()">${T('next_step')} ${isRTL()?'←':'→'} (${scanPages.length})</button>`;
+}
+
+
+/* ============ SAVE DOC + OCR + EXPORT ============ */
+let pendingSave = { name:"", cat:"general", ocr:"" };
+
+function openSaveDoc(){
+  pendingSave = { name:"", cat:"general", ocr:"" };
+  const cats = [["general",T('cat_general')],["invoice",T('cat_invoice')],["contract",T('cat_contract')],["id",T('cat_id')],["receipt",T('cat_receipt')],["other",T('cat_other')]];
+  showModal(`<h3>${T('save_title')}</h3>
+    <label class="fld">${T('doc_name')}</label>
+    <input type="text" id="sdName" placeholder="${T('doc_name')}" value="${T('cat_general')} ${new Date().toLocaleDateString()}">
+    <label class="fld">${T('doc_cat')}</label>
+    <select id="sdCat">${cats.map(([id,n])=>`<option value="${id}">${n}</option>`).join("")}</select>
+    <div id="ocrArea" style="margin-top:14px"></div>
+    <button class="btn secondary" style="margin-top:12px" onclick="runOCR()">🔤 ${T('run_ocr')}</button>
+    <div class="btn-row" style="margin-top:16px">
+      <button class="btn secondary" onclick="closeModal()">${T('cancel')}</button>
+      <button class="btn" onclick="commitSaveDoc()">💾 ${T('save')}</button>
+    </div>`);
+}
+
+function commitSaveDoc(){
+  const name = document.getElementById("sdName").value.trim() || T('cat_general');
+  const cat = document.getElementById("sdCat").value;
+  const doc = {
+    id:"d"+Date.now(), name, cat,
+    pages:[...scanPages], ocr:pendingSave.ocr||"",
+    created:Date.now(), fav:false
+  };
+  state.docs.unshift(doc);
+  saveState();
+  scanPages=[]; lastCapturedRaw=null; renderPageStrip();
+  closeModal();
+  toast(T('saved_ok'));
+  go('docs');
+}
+
+/* ---------- OCR: Free (Tesseract) or Pro (cloud vision) ---------- */
+function loadTesseract(){
+  return new Promise((resolve,reject)=>{
+    if(window.Tesseract) return resolve(true);
+    const s=document.createElement("script");
+    s.src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+    s.onload=()=>resolve(true); s.onerror=()=>reject(new Error("tesseract load failed"));
+    document.body.appendChild(s);
+  });
+}
+
+async function runOCR(){
+  const area = document.getElementById("ocrArea");
+  if(!scanPages.length){ toast(T('no_text_found')); return; }
+  area.innerHTML = `<div class="progress"><div class="bar" id="ocrBar"></div></div><p style="color:var(--text-dim);font-size:13px" id="ocrStat">${T('lib_loading')}</p>`;
+
+  const provider = state.ai.provider;
+  try{
+    let text = "";
+    if(provider==="tesseract" || !state.ai.key){
+      // FREE local OCR
+      await loadTesseract();
+      document.getElementById("ocrStat").textContent = T('ocr_running');
+      const langCode = state.lang==='ar'?'ara':state.lang==='ru'?'rus':state.lang==='es'?'spa':'heb+eng';
+      for(let i=0;i<scanPages.length;i++){
+        const res = await window.Tesseract.recognize(scanPages[i], langCode, {
+          logger:m=>{ if(m.status==='recognizing text'){ const b=document.getElementById("ocrBar"); if(b) b.style.width=Math.round(((i+m.progress)/scanPages.length)*100)+"%"; } }
+        });
+        text += res.data.text + "\n\n";
+      }
+    } else {
+      // PRO cloud vision OCR
+      document.getElementById("ocrStat").textContent = T('ocr_running');
+      for(let i=0;i<scanPages.length;i++){
+        text += await cloudOCR(scanPages[i]) + "\n\n";
+        const b=document.getElementById("ocrBar"); if(b) b.style.width=Math.round(((i+1)/scanPages.length)*100)+"%";
+      }
+    }
+    text = text.trim();
+    pendingSave.ocr = text;
+    area.innerHTML = `<label class="fld">${T('ocr_text')}</label>
+      <textarea id="ocrText" oninput="pendingSave.ocr=this.value">${esc(text||T('no_text_found'))}</textarea>`;
+    toast(T('ocr_done'));
+  }catch(e){
+    area.innerHTML = `<p style="color:var(--danger);font-size:13px">⚠️ ${esc(e.message)}</p>`;
+  }
+}
+
+/* Cloud OCR via selected provider (BYOK). Uses model fallback / golden rule. */
+async function cloudOCR(dataUrl){
+  const prompt = "Extract ALL text from this document image exactly as it appears, preserving line breaks. Output only the raw text, no commentary.";
+  const b64 = dataUrl.split(",")[1];
+  const mime = dataUrl.substring(5, dataUrl.indexOf(";"));
+  if(state.ai.provider==="gemini") return geminiVision(prompt,b64,mime);
+  if(state.ai.provider==="claude") return claudeVision(prompt,b64,mime);
+  if(state.ai.provider==="openai" || state.ai.provider==="custom") return openaiVision(prompt,dataUrl);
+  throw new Error("provider not set");
+}
+
+/* ---------- Gemini with model fallback (GOLDEN RULE) ---------- */
+const GEMINI_DEFAULT = "gemini-3.6-flash";
+const GEMINI_FALLBACKS = ["gemini-3.6-flash","gemini-3.5-flash","gemini-3.5-flash-lite","gemini-3-flash-preview"];
+
+function geminiModelChain(){
+  const chosen = state.ai.model && state.ai.model!=="" ? [state.ai.model] : [];
+  return [...new Set([...chosen, GEMINI_DEFAULT, ...GEMINI_FALLBACKS])];
+}
+
+async function geminiVision(prompt,b64,mime){
+  const chain = geminiModelChain();
+  let lastErr;
+  for(const model of chain){
+    try{
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(state.ai.key)}`;
+      const r = await fetch(url,{ method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({ contents:[{ parts:[ {text:prompt}, {inline_data:{mime_type:mime,data:b64}} ] }] })
+      });
+      if(r.status===404){ lastErr=new Error("404 "+model); continue; } // model gone -> next
+      if(!r.ok){ throw new Error("HTTP "+r.status+" — "+(await r.text()).slice(0,120)); }
+      const j = await r.json();
+      return (j.candidates?.[0]?.content?.parts?.[0]?.text)||"";
+    }catch(e){ lastErr=e; if(!String(e.message).startsWith("404")) throw e; }
+  }
+  throw lastErr||new Error("all models failed");
+}
+
+async function claudeVision(prompt,b64,mime){
+  const model = state.ai.model || "claude-haiku-4-5-20251001";
+  const r = await fetch("https://api.anthropic.com/v1/messages",{
+    method:"POST",
+    headers:{ "x-api-key":state.ai.key, "anthropic-version":"2023-06-01", "anthropic-dangerous-direct-browser-access":"true", "Content-Type":"application/json" },
+    body:JSON.stringify({ model, max_tokens:2048, messages:[{ role:"user", content:[
+      {type:"image", source:{type:"base64", media_type:mime, data:b64}}, {type:"text", text:prompt}
+    ]}]})
+  });
+  if(!r.ok) throw new Error("HTTP "+r.status+" — "+(await r.text()).slice(0,120));
+  const j = await r.json();
+  return (j.content?.[0]?.text)||"";
+}
+
+async function openaiVision(prompt,dataUrl){
+  const base = state.ai.provider==="custom" && state.ai.endpoint ? state.ai.endpoint : "https://api.openai.com/v1/chat/completions";
+  const model = state.ai.model || "gpt-4o-mini";
+  const r = await fetch(base,{
+    method:"POST",
+    headers:{ "Authorization":"Bearer "+state.ai.key, "Content-Type":"application/json" },
+    body:JSON.stringify({ model, max_tokens:2048, messages:[{ role:"user", content:[
+      {type:"text", text:prompt}, {type:"image_url", image_url:{url:dataUrl}}
+    ]}]})
+  });
+  if(!r.ok) throw new Error("HTTP "+r.status+" — "+(await r.text()).slice(0,120));
+  const j = await r.json();
+  return (j.choices?.[0]?.message?.content)||"";
+}
+
+/* ---------- Export: PDF (jsPDF) ---------- */
+function loadJsPDF(){
+  return new Promise((resolve,reject)=>{
+    if(window.jspdf) return resolve(true);
+    const s=document.createElement("script");
+    s.src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js";
+    s.onload=()=>resolve(true); s.onerror=()=>reject(new Error("jspdf load failed"));
+    document.body.appendChild(s);
+  });
+}
+
+async function exportPDF(doc){
+  toast(T('processing'));
+  await loadJsPDF();
+  const { jsPDF } = window.jspdf;
+  const pdf = new jsPDF({unit:"pt",format:"a4"});
+  const pw=pdf.internal.pageSize.getWidth(), ph=pdf.internal.pageSize.getHeight();
+  for(let i=0;i<doc.pages.length;i++){
+    if(i>0) pdf.addPage();
+    const img = await loadImg(doc.pages[i]);
+    const ratio = Math.min(pw/img.width, ph/img.height);
+    const w=img.width*ratio, h=img.height*ratio;
+    pdf.addImage(doc.pages[i], "JPEG", (pw-w)/2, (ph-h)/2, w, h);
+  }
+  // footer with username on last page
+  pdf.setFontSize(8); pdf.setTextColor(150);
+  pdf.text(`${state.username||"SkanNest"} · ${fmtDate(doc.created)} · SkanNest`, 20, ph-14);
+  pdf.save(sanitize(doc.name)+".pdf");
+  toast(T('done'));
+}
+
+/* ---------- Export: Word (docx via CDN) ---------- */
+function loadDocx(){
+  return new Promise((resolve,reject)=>{
+    if(window.docx) return resolve(true);
+    const s=document.createElement("script");
+    s.src="https://cdnjs.cloudflare.com/ajax/libs/docx/8.5.0/docx.umd.min.js";
+    s.onload=()=>resolve(true); s.onerror=()=>reject(new Error("docx load failed"));
+    document.body.appendChild(s);
+  });
+}
+
+async function exportWord(doc){
+  if(!doc.ocr){ toast(T('no_text_found')+" — "+T('run_ocr')); return; }
+  toast(T('processing'));
+  await loadDocx();
+  const { Document, Packer, Paragraph, TextRun, HeadingLevel } = window.docx;
+  const rtl = /[\u0590-\u05FF\u0600-\u06FF]/.test(doc.ocr);
+  const paras = [
+    new Paragraph({ text:doc.name, heading:HeadingLevel.HEADING_1, bidirectional:rtl }),
+    new Paragraph({ children:[new TextRun({text:`${state.username||"SkanNest"} · ${fmtDate(doc.created)}`, color:"888888", size:18})] }),
+    new Paragraph({text:""}),
+    ...doc.ocr.split("\n").map(line=>new Paragraph({ children:[new TextRun({text:line, size:24})], bidirectional:rtl }))
+  ];
+  const d = new Document({ sections:[{ properties:{}, children:paras }] });
+  const blob = await Packer.toBlob(d);
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a"); a.href=url; a.download=sanitize(doc.name)+".docx"; a.click();
+  URL.revokeObjectURL(url);
+  toast(T('done'));
+}
+
+/* ---------- Export images / share ---------- */
+async function exportImages(doc){
+  for(let i=0;i<doc.pages.length;i++){
+    const a=document.createElement("a"); a.href=doc.pages[i]; a.download=`${sanitize(doc.name)}_${i+1}.jpg`; a.click();
+    await new Promise(r=>setTimeout(r,300));
+  }
+  toast(T('done'));
+}
+
+async function shareDoc(doc){
+  try{
+    // build a PDF blob and share it if supported
+    await loadJsPDF();
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({unit:"pt",format:"a4"});
+    const pw=pdf.internal.pageSize.getWidth(), ph=pdf.internal.pageSize.getHeight();
+    for(let i=0;i<doc.pages.length;i++){
+      if(i>0) pdf.addPage();
+      const img=await loadImg(doc.pages[i]);
+      const ratio=Math.min(pw/img.width, ph/img.height);
+      pdf.addImage(doc.pages[i],"JPEG",(pw-img.width*ratio)/2,(ph-img.height*ratio)/2,img.width*ratio,img.height*ratio);
+    }
+    const blob = pdf.output("blob");
+    const file = new File([blob], sanitize(doc.name)+".pdf", {type:"application/pdf"});
+    if(navigator.canShare && navigator.canShare({files:[file]})){
+      await navigator.share({ files:[file], title:doc.name, text:`${doc.name} · ${state.username||"SkanNest"}` });
+    } else {
+      exportPDF(doc);
+    }
+  }catch(e){ if(e.name!=="AbortError") toast("⚠️ "+e.message); }
+}
+
+/* helpers */
+function loadImg(src){ return new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=src; }); }
+function sanitize(n){ return String(n||"doc").replace(/[^\w\u0590-\u05FF\u0600-\u06FF\- ]/g,"").trim()||"doc"; }
+
+
+/* ============ DOCS list + viewer ============ */
+let docSearch = "";
+function renderDocs(){
+  const q = docSearch.toLowerCase();
+  const list = state.docs.filter(d=>!q || d.name.toLowerCase().includes(q) || (d.ocr||"").toLowerCase().includes(q) || T('cat_'+d.cat).toLowerCase().includes(q));
+  return `${topBar()}
+  <div class="screen active">
+    <button class="back-btn" onclick="go('home')">${isRTL()?'→':'←'} ${T('back')}</button>
+    <div class="row-between">
+      <h2 class="screen-title">${T('docs_title')}</h2>
+      ${state.docs.length>1?`<button class="icon-btn" onclick="openMerge()" title="${T('merge_docs')}">🔗</button>`:''}
+    </div>
+    <p class="screen-sub">${T('docs_sub')}</p>
+    <div class="search-bar">
+      <span class="si">🔍</span>
+      <input type="search" placeholder="${T('search_docs')}" value="${esc(docSearch)}"
+        oninput="docSearch=this.value;document.getElementById('docList').innerHTML=renderDocListInner()">
+    </div>
+    <div id="docList">${renderDocListInner()}</div>
+  </div>`;
+}
+function renderDocListInner(){
+  const q = docSearch.toLowerCase();
+  const list = state.docs.filter(d=>!q || d.name.toLowerCase().includes(q) || (d.ocr||"").toLowerCase().includes(q) || T('cat_'+d.cat).toLowerCase().includes(q));
+  if(!list.length) return `<div class="empty"><div class="e">📄</div><p>${T('no_docs')}</p><p style="font-size:13px">${docSearch?'':T('no_docs_d')}</p></div>`;
+  return list.map(d=>{
+    let pressTimer;
+    return `<div class="doc-item"
+      onclick="openDoc('${d.id}')"
+      oncontextmenu="event.preventDefault();editDoc('${d.id}')"
+      ontouchstart="docPressStart('${d.id}')" ontouchend="docPressEnd()">
+      <img class="doc-thumb" src="${d.pages[0]}" alt="">
+      <div class="doc-meta">
+        <div class="t">${d.fav?'⭐ ':''}${esc(d.name)}</div>
+        <div class="s">${fmtDate(d.created)} · ${d.pages.length} ${T('pages')} ${d.ocr?'· 🔤':''}</div>
+        <div style="margin-top:5px"><span class="chip gold">${T('cat_'+d.cat)}</span></div>
+      </div>
+    </div>`;
+  }).join("");
+}
+let _pressTimer;
+function docPressStart(id){ _pressTimer=setTimeout(()=>editDoc(id),550); }
+function docPressEnd(){ clearTimeout(_pressTimer); }
+
+function openDoc(id){
+  const d = state.docs.find(x=>x.id===id); if(!d) return;
+  go('docview', id);
+}
+function renderDocView(id){
+  const d = state.docs.find(x=>x.id===id);
+  if(!d) return renderDocs();
+  return `${topBar()}
+  <div class="screen active">
+    <button class="back-btn" onclick="go('docs')">${isRTL()?'→':'←'} ${T('back')}</button>
+    <div class="row-between">
+      <h2 class="screen-title" style="font-size:20px">${esc(d.name)}</h2>
+      <button class="icon-btn" onclick="editDoc('${d.id}')">✏️</button>
+    </div>
+    <p class="screen-sub">${fmtDate(d.created)} · ${T('cat_'+d.cat)} · ${d.pages.length} ${T('pages')}</p>
+    <div class="btn-row" style="flex-wrap:wrap">
+      <button class="btn" onclick='exportPDF(getDoc("${d.id}"))'>📄 PDF</button>
+      <button class="btn secondary" onclick='exportWord(getDoc("${d.id}"))'>📝 Word</button>
+    </div>
+    <div class="btn-row" style="flex-wrap:wrap">
+      <button class="btn secondary" onclick='shareDoc(getDoc("${d.id}"))'>📤 ${T('share')}</button>
+      <button class="btn secondary" onclick='exportImages(getDoc("${d.id}"))'>🖼️ ${T('export_img')}</button>
+    </div>
+    <div class="btn-row" style="flex-wrap:wrap">
+      <button class="btn outline" onclick="openSignPad('${d.id}')">✍️ ${T('sign')}</button>
+      <button class="btn outline" onclick="addTextToDoc('${d.id}')">🔤 ${T('enter_text')}</button>
+    </div>
+    ${d.ocr?`<div class="card" style="margin-top:16px"><h3>${T('ocr_text')} <button class="help-link" onclick='copyText(getDoc("${d.id}").ocr)'>📋</button> <button class="help-link" onclick="translateDoc('${d.id}')">🌐 ${T('translate')}</button></h3><div style="white-space:pre-wrap;font-size:14px;line-height:1.7;max-height:200px;overflow:auto;color:var(--text-dim)">${esc(d.ocr)}</div></div>`:`<button class="btn secondary" style="margin-top:16px" onclick="ocrExistingDoc('${d.id}')">🔤 ${T('run_ocr')}</button>`}
+    <div style="margin-top:18px">
+      ${d.pages.map((p,i)=>`<div style="position:relative;margin-bottom:12px"><img src="${p}" style="width:100%;border-radius:12px;border:1px solid var(--border)"><button class="icon-btn" style="position:absolute;top:8px;inset-inline-end:8px;background:rgba(0,0,0,.6)" onclick="delDocPage('${d.id}',${i})">🗑️</button></div>`).join("")}
+    </div>
+    <button class="btn danger" style="margin-top:10px" onclick="confirmDelDoc('${d.id}')">🗑️ ${T('delete')}</button>
+  </div>`;
+}
+function getDoc(id){ return state.docs.find(x=>x.id===id); }
+
+function editDoc(id){
+  const d = getDoc(id); if(!d) return;
+  const cats = [["general",T('cat_general')],["invoice",T('cat_invoice')],["contract",T('cat_contract')],["id",T('cat_id')],["receipt",T('cat_receipt')],["other",T('cat_other')]];
+  showModal(`<h3>${T('edit')}</h3>
+    <label class="fld">${T('doc_name')}</label>
+    <input type="text" id="edName" value="${esc(d.name)}">
+    <label class="fld">${T('doc_cat')}</label>
+    <select id="edCat">${cats.map(([id2,n])=>`<option value="${id2}" ${d.cat===id2?'selected':''}>${n}</option>`).join("")}</select>
+    <label style="display:flex;align-items:center;gap:8px;margin-top:14px"><input type="checkbox" id="edFav" ${d.fav?'checked':''} style="width:auto"> ⭐ ${T('open_doc')}</label>
+    <div class="btn-row" style="margin-top:16px">
+      <button class="btn danger" onclick="confirmDelDoc('${d.id}')">${T('delete')}</button>
+      <button class="btn" onclick="saveDocEdit('${d.id}')">${T('save')}</button>
+    </div>`);
+}
+function saveDocEdit(id){
+  const d=getDoc(id); if(!d) return;
+  d.name=document.getElementById("edName").value.trim()||d.name;
+  d.cat=document.getElementById("edCat").value;
+  d.fav=document.getElementById("edFav").checked;
+  saveState(); closeModal(); renderApp();
+}
+function confirmDelDoc(id){
+  showModal(`<h3 style="color:var(--danger)">${T('del_doc_q')}</h3><p style="color:var(--text-dim)">${T('del_doc_d')}</p>
+    <div class="btn-row"><button class="btn secondary" onclick="closeModal()">${T('cancel')}</button>
+    <button class="btn danger" onclick="doDelDoc('${id}')">${T('confirm')}</button></div>`);
+}
+function doDelDoc(id){ state.docs=state.docs.filter(x=>x.id!==id); saveState(); closeModal(); go('docs'); toast(T('done')); }
+function delDocPage(id,i){
+  const d=getDoc(id); if(!d||d.pages.length<=1) { toast("⚠️ 1"); return; }
+  d.pages.splice(i,1); saveState(); renderApp();
+}
+async function ocrExistingDoc(id){
+  const d=getDoc(id); if(!d) return;
+  scanPages=[...d.pages]; // reuse ocr pipeline
+  pendingSave={ocr:""};
+  toast(T('ocr_running'));
+  // inline mini-run
+  try{
+    let text="";
+    if(state.ai.provider==="tesseract"||!state.ai.key){
+      await loadTesseract();
+      const lc = state.lang==='ar'?'ara':state.lang==='ru'?'rus':state.lang==='es'?'spa':'heb+eng';
+      for(const p of d.pages){ const r=await window.Tesseract.recognize(p,lc); text+=r.data.text+"\n\n"; }
+    } else { for(const p of d.pages){ text+=await cloudOCR(p)+"\n\n"; } }
+    d.ocr=text.trim(); saveState(); renderApp(); toast(T('ocr_done'));
+  }catch(e){ toast("⚠️ "+e.message); }
+}
+async function translateDoc(id){
+  const d=getDoc(id); if(!d||!d.ocr) return;
+  if(state.ai.provider==="tesseract"||!state.ai.key){ toast(T('ai_sub')); go('ai'); return; }
+  toast(T('processing'));
+  try{
+    const prompt = `Translate the following text to ${state.lang==='he'?'Hebrew':state.lang==='en'?'English':state.lang==='ru'?'Russian':state.lang==='es'?'Spanish':'Arabic'}. Output only the translation:\n\n${d.ocr}`;
+    let out="";
+    if(state.ai.provider==="gemini") out=await geminiText(prompt);
+    else if(state.ai.provider==="claude") out=await claudeText(prompt);
+    else out=await openaiText(prompt);
+    showModal(`<h3>🌐 ${T('translate')}</h3><div style="white-space:pre-wrap;font-size:14px;line-height:1.7;max-height:50vh;overflow:auto">${esc(out)}</div>
+      <div class="btn-row" style="margin-top:14px"><button class="btn secondary" onclick="closeModal()">${T('close')}</button>
+      <button class="btn" onclick='copyText(${JSON.stringify(JSON.stringify(out))}.slice(1,-1))'>📋 ${T('qr_copy')}</button></div>`);
+  }catch(e){ toast("⚠️ "+e.message); }
+}
+
+/* text-only helpers for translate */
+async function geminiText(prompt){
+  for(const model of geminiModelChain()){
+    try{
+      const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(state.ai.key)}`,
+        {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts:[{text:prompt}]}]})});
+      if(r.status===404) continue;
+      if(!r.ok) throw new Error("HTTP "+r.status);
+      const j=await r.json(); return j.candidates?.[0]?.content?.parts?.[0]?.text||"";
+    }catch(e){ if(!String(e.message).startsWith("404")) throw e; }
+  }
+  throw new Error("all models failed");
+}
+async function claudeText(prompt){
+  const r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",
+    headers:{"x-api-key":state.ai.key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true","Content-Type":"application/json"},
+    body:JSON.stringify({model:state.ai.model||"claude-haiku-4-5-20251001",max_tokens:2048,messages:[{role:"user",content:prompt}]})});
+  if(!r.ok) throw new Error("HTTP "+r.status); const j=await r.json(); return j.content?.[0]?.text||"";
+}
+async function openaiText(prompt){
+  const base=state.ai.provider==="custom"&&state.ai.endpoint?state.ai.endpoint:"https://api.openai.com/v1/chat/completions";
+  const r=await fetch(base,{method:"POST",headers:{"Authorization":"Bearer "+state.ai.key,"Content-Type":"application/json"},
+    body:JSON.stringify({model:state.ai.model||"gpt-4o-mini",max_tokens:2048,messages:[{role:"user",content:prompt}]})});
+  if(!r.ok) throw new Error("HTTP "+r.status); const j=await r.json(); return j.choices?.[0]?.message?.content||"";
+}
+
+/* ---------- Merge documents ---------- */
+function openMerge(){
+  showModal(`<h3>🔗 ${T('merge_docs')}</h3><p style="color:var(--text-dim);font-size:13px">${T('reorder')}</p>
+    <div style="max-height:50vh;overflow:auto">
+      ${state.docs.map(d=>`<label style="display:flex;align-items:center;gap:10px;padding:8px;border-bottom:1px solid var(--border)">
+        <input type="checkbox" value="${d.id}" class="mergeChk" style="width:auto">
+        <img src="${d.pages[0]}" style="width:34px;height:44px;object-fit:cover;border-radius:6px">
+        <span style="flex:1">${esc(d.name)}</span></label>`).join("")}
+    </div>
+    <div class="btn-row" style="margin-top:14px"><button class="btn secondary" onclick="closeModal()">${T('cancel')}</button>
+    <button class="btn" onclick="doMerge()">${T('confirm')}</button></div>`);
+}
+function doMerge(){
+  const ids=[...document.querySelectorAll(".mergeChk:checked")].map(c=>c.value);
+  if(ids.length<2){ toast("⚠️ 2+"); return; }
+  const chosen = ids.map(id=>getDoc(id));
+  const merged = { id:"d"+Date.now(), name:chosen.map(d=>d.name).join(" + ").slice(0,60), cat:chosen[0].cat,
+    pages:chosen.flatMap(d=>d.pages), ocr:chosen.map(d=>d.ocr).filter(Boolean).join("\n\n"), created:Date.now(), fav:false };
+  state.docs.unshift(merged); saveState(); closeModal(); go('docs'); toast(T('done'));
+}
+
+/* ---------- Signature pad (Fill & Sign) ---------- */
+let sigCtx, sigDrawing=false;
+function openSignPad(id){
+  showModal(`<h3>✍️ ${T('add_signature')}</h3>
+    <canvas id="sigPad" width="380" height="180"></canvas>
+    <div class="btn-row" style="margin-top:10px">
+      <button class="btn secondary" onclick="clearSig()">${T('clear_sig')}</button>
+      <button class="btn" onclick="applySig('${id}')">${T('apply')}</button>
+    </div>`);
+  setTimeout(()=>initSigPad(),50);
+}
+function initSigPad(){
+  const c=document.getElementById("sigPad"); if(!c) return;
+  const rect=c.getBoundingClientRect(); c.width=rect.width; c.height=180;
+  sigCtx=c.getContext("2d");
+  sigCtx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--gold')||'#d4af37';
+  sigCtx.lineWidth=2.5; sigCtx.lineCap="round";
+  const pos=e=>{ const r=c.getBoundingClientRect(); const t=e.touches?e.touches[0]:e; return {x:t.clientX-r.left,y:t.clientY-r.top}; };
+  const start=e=>{ sigDrawing=true; const p=pos(e); sigCtx.beginPath(); sigCtx.moveTo(p.x,p.y); e.preventDefault(); };
+  const move=e=>{ if(!sigDrawing)return; const p=pos(e); sigCtx.lineTo(p.x,p.y); sigCtx.stroke(); e.preventDefault(); };
+  const end=()=>sigDrawing=false;
+  c.addEventListener("mousedown",start); c.addEventListener("mousemove",move); c.addEventListener("mouseup",end);
+  c.addEventListener("touchstart",start,{passive:false}); c.addEventListener("touchmove",move,{passive:false}); c.addEventListener("touchend",end);
+}
+function clearSig(){ const c=document.getElementById("sigPad"); sigCtx.clearRect(0,0,c.width,c.height); }
+async function applySig(id){
+  const d=getDoc(id); if(!d) return;
+  const sig=document.getElementById("sigPad");
+  const lastPage=d.pages[d.pages.length-1];
+  const img=await loadImg(lastPage);
+  const c=document.createElement("canvas"); c.width=img.width; c.height=img.height;
+  const ctx=c.getContext("2d"); ctx.drawImage(img,0,0);
+  const sw=img.width*0.3, sh=sw*(sig.height/sig.width);
+  ctx.drawImage(sig, img.width*0.62, img.height-sh-img.height*0.05, sw, sh);
+  d.pages[d.pages.length-1]=c.toDataURL("image/jpeg",0.9);
+  saveState(); closeModal(); renderApp(); toast(T('done'));
+}
+function addTextToDoc(id){
+  showModal(`<h3>🔤 ${T('enter_text')}</h3>
+    <input type="text" id="stampText" placeholder="${T('enter_text')}">
+    <div class="btn-row" style="margin-top:12px"><button class="btn secondary" onclick="closeModal()">${T('cancel')}</button>
+    <button class="btn" onclick="applyText('${id}')">${T('apply')}</button></div>`);
+}
+async function applyText(id){
+  const d=getDoc(id); if(!d) return;
+  const txt=document.getElementById("stampText").value.trim(); if(!txt) return;
+  const img=await loadImg(d.pages[d.pages.length-1]);
+  const c=document.createElement("canvas"); c.width=img.width; c.height=img.height;
+  const ctx=c.getContext("2d"); ctx.drawImage(img,0,0);
+  ctx.font=`bold ${Math.round(img.width*0.045)}px sans-serif`;
+  ctx.fillStyle="#d4af37"; ctx.strokeStyle="#000"; ctx.lineWidth=2;
+  ctx.strokeText(txt, img.width*0.06, img.height*0.1); ctx.fillText(txt, img.width*0.06, img.height*0.1);
+  d.pages[d.pages.length-1]=c.toDataURL("image/jpeg",0.9);
+  saveState(); closeModal(); renderApp(); toast(T('done'));
+}
+
+/* ============ QR / BARCODE scanner ============ */
+let qrStream=null, qrLoopId=null, qrDetector=null;
+function renderQR(){
+  return `${topBar()}
+  <div class="screen active">
+    <button class="back-btn" onclick="go('home')">${isRTL()?'→':'←'} ${T('back')}</button>
+    <h2 class="screen-title">${T('qr_title')}</h2>
+    <p class="screen-sub">${T('qr_sub')}</p>
+    <div class="cam-stage" id="qrStage" style="aspect-ratio:1/1;max-height:50vh">
+      <video id="qrVideo" playsinline autoplay muted></video>
+      <div class="cam-hint" id="qrHint"></div>
+    </div>
+    <button class="btn" style="margin-top:14px" onclick="startQR()">🔳 ${T('qr_start')}</button>
+    <div id="qrResult"></div>
+  </div>`;
+}
+
+function loadJsQR(){
+  return new Promise((resolve,reject)=>{
+    if(window.jsQR) return resolve(true);
+    const s=document.createElement("script");
+    s.src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js";
+    s.onload=()=>resolve(true); s.onerror=()=>reject(new Error("jsqr load"));
+    document.body.appendChild(s);
+  });
+}
+
+async function startQR(){
+  stopQR();
+  const hint=document.getElementById("qrHint");
+  try{
+    qrStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
+    const v=document.getElementById("qrVideo"); v.srcObject=qrStream; await v.play();
+    hint.textContent=T('scanning');
+    // Prefer native BarcodeDetector (Chrome/Android), fallback to jsQR (iOS/Safari)
+    if("BarcodeDetector" in window){
+      try{ qrDetector=new BarcodeDetector({formats:["qr_code","ean_13","ean_8","code_128","code_39","upc_a","upc_e"]}); }catch(e){ qrDetector=null; }
+    }
+    if(!qrDetector){ await loadJsQR(); }
+    qrLoop();
+  }catch(e){ hint.textContent=T('no_camera'); toast(T('no_camera')); }
+}
+function stopQR(){
+  if(qrLoopId){ cancelAnimationFrame(qrLoopId); qrLoopId=null; }
+  if(qrStream){ qrStream.getTracks().forEach(t=>t.stop()); qrStream=null; }
+  qrDetector=null;
+}
+async function qrLoop(){
+  const v=document.getElementById("qrVideo");
+  if(!v||!qrStream){ return; }
+  if(v.videoWidth){
+    try{
+      if(qrDetector){
+        const codes=await qrDetector.detect(v);
+        if(codes.length){ onQRFound(codes[0].rawValue, codes[0].format); return; }
+      } else if(window.jsQR){
+        const c=document.createElement("canvas"); c.width=v.videoWidth; c.height=v.videoHeight;
+        const ctx=c.getContext("2d"); ctx.drawImage(v,0,0);
+        const img=ctx.getImageData(0,0,c.width,c.height);
+        const code=window.jsQR(img.data,c.width,c.height);
+        if(code){ onQRFound(code.data,"qr_code"); return; }
+      }
+    }catch(e){}
+  }
+  qrLoopId=requestAnimationFrame(qrLoop);
+}
+function onQRFound(value, format){
+  stopQR();
+  navigator.vibrate && navigator.vibrate(60);
+  let type=T('qr_type_text'), actions="";
+  if(/^https?:\/\//i.test(value)){ type=T('qr_type_url'); actions=`<button class="btn" onclick="window.open('${esc(value)}','_blank')">${T('qr_open')}</button>`; }
+  else if(/^WIFI:/i.test(value)){ type=T('qr_type_wifi'); const ssid=(value.match(/S:([^;]*)/)||[])[1]||""; const pw=(value.match(/P:([^;]*)/)||[])[1]||""; actions=`<button class="btn secondary" onclick='copyText("${esc(pw)}")'>📋 ${esc(ssid)}</button>`; }
+  else if(/^BEGIN:VCARD/i.test(value)){ type=T('qr_type_contact'); }
+  else if(/^\d{8,14}$/.test(value)){ type=T('qr_type_barcode'); actions=`<button class="btn" onclick="window.open('https://world.openfoodfacts.org/product/${esc(value)}','_blank')">🔍 Open Food Facts</button>`; }
+  const el=document.getElementById("qrResult");
+  el.innerHTML=`<div class="qr-result"><div class="type">${type} · ${esc(format||'')}</div><div style="font-size:15px;margin-bottom:12px">${esc(value)}</div>
+    ${actions}<button class="btn secondary" style="margin-top:8px" onclick='copyText("${esc(value).replace(/'/g,"\\'")}")'>📋 ${T('qr_copy')}</button></div>`;
+}
+
+
+/* ============ AI SETTINGS screen (BYOK) ============ */
+const PROVIDERS = {
+  tesseract:{ name:"p_tesseract", tag:"local", needsKey:false },
+  gemini:{ name:"p_gemini", tag:"free", needsKey:true, keyUrl:"https://aistudio.google.com/app/apikey", video:"https://www.youtube.com/watch?v=Cl4XKgz6EJQ" },
+  openai:{ name:"p_openai", tag:"api", needsKey:true, keyUrl:"https://platform.openai.com/api-keys" },
+  claude:{ name:"p_claude", tag:"api", needsKey:true, keyUrl:"https://console.anthropic.com" },
+  custom:{ name:"p_custom", tag:"local", needsKey:true }
+};
+
+function renderAI(){
+  const p = state.ai.provider;
+  const info = PROVIDERS[p];
+  return `${topBar()}
+  <div class="screen active">
+    <button class="back-btn" onclick="go('home')">${isRTL()?'→':'←'} ${T('back')}</button>
+    <h2 class="screen-title">${T('ai_title')}</h2>
+    <p class="screen-sub">${T('ai_sub')}</p>
+    <div class="card" style="border-color:var(--gold)">
+      <p style="font-size:13px;color:var(--text-dim);margin:0">${T('ai_free_note')}</p>
+    </div>
+    <div class="card">
+      <label class="fld">${T('provider')}</label>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        ${Object.entries(PROVIDERS).map(([id,pr])=>`
+          <button class="filter-btn ${p===id?'active':''}" style="text-align:start;padding:12px" onclick="selectProvider('${id}')">
+            <span class="chip ${pr.tag}">${pr.tag.toUpperCase()}</span> ${T(pr.name)}
+          </button>`).join("")}
+      </div>
+    </div>
+
+    ${info.needsKey?`
+    <div class="card">
+      <label class="fld">${T('key_field')}</label>
+      <div class="input-wrap">
+        <input type="password" id="aiKey" value="${esc(state.ai.key)}" placeholder="${T('key_ph')}" oninput="state.ai.key=this.value;saveState();renderStatusDot()">
+        <button class="eye" onclick="togglePw('aiKey',this)">👁️</button>
+      </div>
+      ${info.keyUrl?`<div style="margin-top:8px;display:flex;gap:14px;flex-wrap:wrap">
+        <a class="help-link" href="${info.keyUrl}" target="_blank">🔗 ${T('how_get_key')}</a>
+        ${info.video?`<a class="help-link" href="${info.video}" target="_blank">${T('watch_video')}</a>`:''}
+      </div>`:''}
+      ${p==="custom"?`<label class="fld">Endpoint URL</label><input type="text" id="aiEndpoint" value="${esc(state.ai.endpoint||'')}" placeholder="https://…/v1/chat/completions" oninput="state.ai.endpoint=this.value;saveState()">`:''}
+
+      <label class="fld">${T('model')}</label>
+      <div style="display:flex;gap:8px">
+        <select id="aiModel" style="flex:1" onchange="state.ai.model=this.value;saveState()">
+          <option value="">${T('loading')} (${p==='gemini'?GEMINI_DEFAULT:'default'})</option>
+          ${(state.ai.models||[]).map(m=>`<option value="${m}" ${state.ai.model===m?'selected':''}>${m}</option>`).join("")}
+        </select>
+        ${p==="gemini"||p==="openai"?`<button class="btn secondary" style="width:auto;white-space:nowrap" onclick="refreshModels()">${T('refresh_models')}</button>`:''}
+      </div>
+      ${p==="gemini"?`<details style="margin-top:10px"><summary>⚠️ ${T('model')}</summary><p>default: <b>${GEMINI_DEFAULT}</b> · fallbacks: ${GEMINI_FALLBACKS.slice(1).join(", ")}. אם מודל מוחזר 404 — מעבר אוטומטי לבא ברשימה. לחץ "רענן מודלים" למשיכת הרשימה החיה מהמפתח שלך.</p></details>`:''}
+
+      <div class="btn-row" style="margin-top:14px">
+        <button class="btn secondary" onclick="testConnection()">🔌 ${T('test_conn')}</button>
+        <button class="btn outline" onclick="disconnectAI()">${T('disconnect')}</button>
+      </div>
+      <p id="connStatus" style="text-align:center;margin-top:10px;font-weight:600"></p>
+    </div>`:''}
+    <div class="badge-foot">v${VERSION} · <span class="g">AppNest</span></div>
+  </div>`;
+}
+
+function selectProvider(id){
+  state.ai.provider=id;
+  state.ai.model=""; state.ai.models=[];
+  saveState(); renderApp(); renderStatusDot();
+}
+function togglePw(id,btn){ const el=document.getElementById(id); el.type = el.type==="password"?"text":"password"; }
+function renderStatusDot(){ const d=document.querySelector(".status-dot"); if(!d)return; const on=state.ai.provider!=="tesseract"&&state.ai.key; d.classList.toggle("ok",!!on); }
+function disconnectAI(){ state.ai.key=""; state.ai.model=""; state.ai.models=[]; saveState(); renderApp(); toast(T('disconnect')); }
+
+async function refreshModels(){
+  const st=document.getElementById("connStatus");
+  if(st){ st.style.color="var(--text-dim)"; st.textContent=T('refreshing'); }
+  try{
+    let models=[];
+    if(state.ai.provider==="gemini"){
+      const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(state.ai.key)}`);
+      if(!r.ok) throw new Error("HTTP "+r.status);
+      const j=await r.json();
+      models=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes("generateContent"))
+        .map(m=>m.name.replace("models/","")).filter(n=>/gemini/i.test(n));
+    } else if(state.ai.provider==="openai"){
+      const r=await fetch("https://api.openai.com/v1/models",{headers:{"Authorization":"Bearer "+state.ai.key}});
+      if(!r.ok) throw new Error("HTTP "+r.status);
+      const j=await r.json();
+      models=(j.data||[]).map(m=>m.id).filter(id=>/gpt|o1|o3|vision/i.test(id)).sort();
+    }
+    if(models.length){ state.ai.models=models; if(!state.ai.model) state.ai.model=models[0]; saveState(); renderApp(); toast(T('models_refreshed')); }
+    else if(st){ st.style.color="var(--danger)"; st.textContent=T('conn_fail'); }
+  }catch(e){ if(st){ st.style.color="var(--danger)"; st.textContent="✗ "+e.message; } }
+}
+
+async function testConnection(){
+  const st=document.getElementById("connStatus");
+  st.style.color="var(--text-dim)"; st.textContent=T('testing');
+  try{
+    let ok=false;
+    if(state.ai.provider==="gemini"){ const out=await geminiText("Say OK"); ok=!!out; }
+    else if(state.ai.provider==="claude"){ const out=await claudeText("Say OK"); ok=!!out; }
+    else { const out=await openaiText("Say OK"); ok=!!out; }
+    st.style.color=ok?"var(--ok)":"var(--danger)"; st.textContent=ok?T('conn_ok'):T('conn_fail');
+    renderStatusDot();
+  }catch(e){ st.style.color="var(--danger)"; st.textContent=T('conn_fail')+" ("+e.message.slice(0,40)+")"; }
+}
+
+/* ============ ABOUT ============ */
+function renderAbout(){
+  return `${topBar()}
+  <div class="screen active">
+    <button class="back-btn" onclick="go('home')">${isRTL()?'→':'←'} ${T('back')}</button>
+    <div style="text-align:center;padding:10px 0">
+      <div style="font-size:56px">📷</div>
+      <h2 style="margin:6px 0 0">SkanNest</h2>
+      <p style="color:var(--text-dim);margin:2px 0">${T('tagline')} · v${VERSION}</p>
+    </div>
+    <div class="card">
+      <div class="row-between" style="padding:6px 0"><span style="color:var(--text-dim)">${T('version')}</span><b>${VERSION}</b></div>
+      <div class="row-between" style="padding:6px 0"><span style="color:var(--text-dim)">${T('developer')}</span><b>Barak Aflalo</b></div>
+      <div class="row-between" style="padding:6px 0"><span style="color:var(--text-dim)">${T('platform')}</span><b>PWA · HTML5</b></div>
+      <div class="row-between" style="padding:6px 0"><span style="color:var(--text-dim)">${T('storage_loc')}</span><b>${T('storage_val')}</b></div>
+      <div class="row-between" style="padding:6px 0"><span style="color:var(--text-dim)">${T('license')}</span><b>© AppNest 2026</b></div>
+    </div>
+    <div class="card">
+      <button class="btn secondary" onclick="shareApp()">📤 ${T('share_app')}</button>
+      <button class="btn secondary" style="margin-top:10px" onclick="location.href='mailto:appnest55@gmail.com?subject=SkanNest Feedback'">✉️ ${T('feedback')}</button>
+      <button class="btn secondary" style="margin-top:10px" onclick="showGuide()">📖 ${T('user_guide')}</button>
+      <button class="btn secondary" style="margin-top:10px" onclick="go('privacy')">🔒 ${T('privacy_link')}</button>
+      <a class="help-link" style="display:block;text-align:center;margin-top:14px" href="https://barakaflalo.github.io/appnest" target="_blank">🏪 ${T('store_link')}</a>
+    </div>
+    <div class="card" style="border-color:var(--gold-dim)">
+      <h3 style="color:var(--text-dim);font-size:14px">⚠️ ${T('disclaimer')}</h3>
+      <p style="font-size:13px;color:var(--text-dim);line-height:1.6;margin:0">${T('disclaimer_txt')}</p>
+    </div>
+    <div class="badge-foot">Made with <span class="g">AppNest</span></div>
+  </div>`;
+}
+function shareApp(){
+  if(navigator.share){ navigator.share({title:"SkanNest",text:T('tagline'),url:location.href}).catch(()=>{}); }
+  else { copyText(location.href); }
+}
+function showGuide(){
+  onbStep=0;
+  showModal(`<h3>📖 ${T('user_guide')}</h3>
+    <div style="font-size:14px;line-height:1.8;color:var(--text-dim)">
+      <p><b>📷 ${T('t_scan')}:</b> ${T('onb1_d')}</p>
+      <p><b>🔤 OCR:</b> ${T('onb2_d')}</p>
+      <p><b>🔳 ${T('t_qr')}:</b> ${T('onb3_d')}</p>
+      <p><b>🔒:</b> ${T('onb4_d')}</p>
+    </div>
+    <button class="btn" style="margin-top:12px" onclick="closeModal()">${T('close')}</button>`);
+}
+
+/* ============ PRIVACY ============ */
+function renderPrivacy(){
+  const he = state.lang==='he'||state.lang==='ar';
+  return `${topBar()}
+  <div class="screen active">
+    <button class="back-btn" onclick="go('about')">${isRTL()?'→':'←'} ${T('back')}</button>
+    <h2 class="screen-title">🔒 ${T('priv_title')}</h2>
+    <div class="card">
+      <p style="line-height:1.8;font-size:14px">
+        <b>${he?'הכל על המכשיר:':'Everything on-device:'}</b> ${he?'כל המסמכים, הטקסטים והגיבויים נשמרים אך ורק על המכשיר שלך (localStorage). אין חשבון, אין שרת, ואיננו אוספים שום נתון.':'All documents, texts and backups are stored only on your device (localStorage). No account, no server, we collect nothing.'}
+      </p>
+      <p style="line-height:1.8;font-size:14px">
+        <b>${he?'מה נשלח החוצה ומתי:':'What leaves the device & when:'}</b> ${he?'רק כשאתה בוחר להשתמש ב-OCR/תרגום ברמת Pro — התמונה או הטקסט נשלחים ישירות לספק הבינה שבחרת (Gemini / OpenAI / Claude) עם המפתח שלך. OCR ברמת Free (Tesseract) רץ 100% במכשיר. סריקת ברקוד מוצר עשויה לפנות ל-Open Food Facts.':'Only when you choose Pro OCR/translation — the image or text is sent directly to your chosen AI provider (Gemini / OpenAI / Claude) with your own key. Free OCR (Tesseract) runs 100% on-device. Product barcode lookup may query Open Food Facts.'}
+      </p>
+      <p style="line-height:1.8;font-size:14px">
+        <b>${he?'מצלמה:':'Camera:'}</b> ${he?'המצלמה פועלת מקומית לצילום וסריקה. שום תמונה אינה נשלחת אלא אם בחרת ב-OCR ענן.':'The camera works locally for capture & scanning. No image is sent unless you choose cloud OCR.'}
+      </p>
+      <p style="line-height:1.8;font-size:14px">
+        <b>${he?'אין מעקב:':'No tracking:'}</b> ${he?'אין אנליטיקה, אין פרסום, אין קובצי מעקב. שליטה מלאה: גיבוי ומחיקה בכל רגע. אינו ייעוץ מקצועי.':'No analytics, no ads, no tracking cookies. Full control: backup & delete anytime. Not professional advice.'}
+      </p>
+      <p style="line-height:1.8;font-size:14px"><b>${he?'יצירת קשר:':'Contact:'}</b> appnest55@gmail.com</p>
+    </div>
+    <div class="badge-foot">© AppNest 2026</div>
+  </div>`;
+}
+
+/* ============ RENDER DISPATCHER ============ */
+function renderApp(arg){
+  const app = document.getElementById("app");
+  if(!state.onboarded){ app.innerHTML = renderOnboarding(); return; }
+  let html;
+  switch(currentScreen){
+    case "home": html=renderHome(); break;
+    case "scan": html=renderScan(); break;
+    case "docs": html=renderDocs(); break;
+    case "docview": html=renderDocView(arg||_lastDocId); _lastDocId=arg||_lastDocId; break;
+    case "qr": html=renderQR(); break;
+    case "ai": html=renderAI(); break;
+    case "about": html=renderAbout(); break;
+    case "settings": html=renderSettings(); break;
+    case "privacy": html=renderPrivacy(); break;
+    default: html=renderHome();
+  }
+  app.innerHTML = html;
+  if(currentScreen==="scan"){ renderPageStrip(); renderScanActions(); }
+}
+let _lastDocId=null;
+
+/* ============ INIT ============ */
+function init(){
+  loadState();
+  applyTheme();
+  renderApp();
+  if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
+}
+window.addEventListener("DOMContentLoaded", init);
+
+
+</script>
+</body>
+</html>
