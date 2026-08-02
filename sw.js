@@ -1,5 +1,5 @@
 /* SkanNest Service Worker */
-const VERSION = "skannest-v4";
+const VERSION = "skannest-v5";
 const CORE = ["./","./index.html","./manifest.json","./icon-192.png","./icon-512.png"];
 
 self.addEventListener("install", e=>{
