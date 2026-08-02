@@ -232,7 +232,7 @@ details p,details li{font-size:13px;color:var(--text-dim);line-height:1.6}
 <div id="modalRoot"></div>
 <script>
 /* ============ SkanNest · app logic ============ */
-const VERSION = "1.3.0";
+const VERSION = "1.3.1";
 const STORE_KEY = "skannest_data_v1";
 
 /* ---------- Storage shim (localStorage → memory fallback) ---------- */
@@ -2238,7 +2238,7 @@ function fsPageTap(ev, pi){
   if(fsTool==="text"){
     fsSnapshot();
     // xPct is the LEFT edge for text; nudge so tap point is near the start
-    const anno={type:"text", xPct, yPct, text:"", color:fsColor, size:3.2};
+    const anno={type:"text", xPct, yPct, text:"", color:fsColor, size:0.035};
     fsPages[pi].annos.push(anno);
     fsRenderAllAnnos();
     fsEditText(pi, fsPages[pi].annos.length-1, true);
@@ -2259,13 +2259,16 @@ function fsPageTap(ev, pi){
 
 function fsRenderAllAnnos(){
   fsPages.forEach((pg,pi)=>{
-    const layer=document.getElementById("fsLayer"+pi); if(!layer) return;
+    const wrap=document.getElementById("fsPage"+pi);
+    const layer=document.getElementById("fsLayer"+pi); if(!layer||!wrap) return;
+    const pageW = wrap.clientWidth || 360;   // display width of the page
     layer.innerHTML=pg.annos.map((a,ai)=>{
       const sel = fsSelected && fsSelected.page===pi && fsSelected.idx===ai;
       const delBtn = `<button class="del-anno" onmousedown="event.stopPropagation()" ontouchstart="event.stopPropagation()" onclick="fsDelAnno(event,${pi},${ai})">✕</button>`;
       const sizeH = sel ? `<span class="resize-h" onmousedown="fsResizeDown(event,${pi},${ai})" ontouchstart="fsResizeDown(event,${pi},${ai})"></span>` : "";
       if(a.type==="text"){
-        return `<div class="fs-anno ${sel?'sel':''}" style="left:${a.xPct*100}%;top:${a.yPct*100}%;color:${a.color};font-size:${a.size}vw"
+        const fontPx = (a.size||0.035) * pageW;   // a.size = fraction of PAGE width → px
+        return `<div class="fs-anno ${sel?'sel':''}" style="left:${a.xPct*100}%;top:${a.yPct*100}%;color:${a.color};font-size:${fontPx}px"
           onmousedown="fsAnnoDown(event,${pi},${ai})" ontouchstart="fsAnnoDown(event,${pi},${ai})"
           ondblclick="fsEditText(${pi},${ai})">${esc(a.text||T('fill_tap_here'))}${delBtn}${sizeH}</div>`;
       } else {
@@ -2325,8 +2328,8 @@ function fsResizeDown(ev,pi,ai){
     if(a.type==="sign"){
       a.wPct=Math.max(0.06, Math.min(0.95, curX - a.xPct));
     } else {
-      // text: scale font by drag distance from its left edge
-      a.size=Math.max(1.6, Math.min(9, (curX - a.xPct)*28));
+      // text: font size as a fraction of page width = drag distance from left edge
+      a.size=Math.max(0.015, Math.min(0.14, (curX - a.xPct)));
     }
     fsRenderAllAnnos();
     e.preventDefault();
@@ -2342,7 +2345,7 @@ function fsEditText(pi,ai,isNew){
   showModal(`<h3>🔤 ${T('enter_text')}</h3>
     <textarea id="fsTextInput" style="min-height:80px" placeholder="${T('enter_text')}">${esc(a.text)}</textarea>
     <label class="fld">${T('sig_size')}</label>
-    <input type="range" id="fsTextSize" min="2" max="7" step="0.2" value="${a.size}" style="width:100%">
+    <input type="range" id="fsTextSize" min="0.02" max="0.1" step="0.004" value="${a.size||0.035}" style="width:100%">
     <label class="fld">${T('fill_color')}</label>
     <div class="color-dots" style="flex-wrap:wrap">
       ${["#1a56db","#000000","#c0392b","#0a7d33","#8a2be2","#d4af37"].map(c=>`<div class="color-dot ${a.color===c?'on':''}" style="background:${c}" onclick="a_setColor('${c}')"></div>`).join("")}
@@ -2434,8 +2437,8 @@ async function fsRenderPageToCanvas(pg){
   const ctx=c.getContext("2d"); ctx.drawImage(img,0,0);
   for(const a of pg.annos){
     if(a.type==="text"){
-      // size stored in vw → convert: vw is % of page width roughly; map size(2..7)vw to px
-      const px=(a.size/100)*c.width*2.4;
+      // a.size = fraction of page width → same formula as on-screen render
+      const px=(a.size||0.035)*c.width;
       ctx.font=`${px}px -apple-system,Arial,sans-serif`;
       ctx.fillStyle=a.color; ctx.textBaseline="top";
       const lines=(a.text||"").split("\n");
