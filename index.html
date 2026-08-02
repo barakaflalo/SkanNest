@@ -22,15 +22,15 @@ html[data-theme="sapphire"]{ --gold:#4aa3ff; --accent:#4aa3ff; --gold-dim:#2c6bb
 html[data-theme="ruby"]{ --gold:#e74c6c; --accent:#e74c6c; --gold-dim:#a03049; --accent-text:#1c0409; }
 html[data-theme="amethyst"]{ --gold:#b57edc; --accent:#b57edc; --gold-dim:#7a509a; --accent-text:#12041c; }
 /* --- Day mode --- */
-html[data-mode="day"]{
+html[data-mode="light"]{
   --bg:#f4f1e9; --surface:#ffffff; --surface2:#faf7ef; --border:#e0d9c8;
   --text:#1a1a1a; --text-dim:#666; --shadow:rgba(120,100,40,.12); --accent-text:#ffffff;
 }
-html[data-mode="day"][data-theme="gold"]{ --gold:#a8862a; --accent:#a8862a; }
-html[data-mode="day"][data-theme="emerald"]{ --gold:#1e8449; --accent:#1e8449; }
-html[data-mode="day"][data-theme="sapphire"]{ --gold:#2c6bb3; --accent:#2c6bb3; }
-html[data-mode="day"][data-theme="ruby"]{ --gold:#c0392b; --accent:#c0392b; }
-html[data-mode="day"][data-theme="amethyst"]{ --gold:#7a509a; --accent:#7a509a; }
+html[data-mode="light"][data-theme="gold"]{ --gold:#a8862a; --accent:#a8862a; }
+html[data-mode="light"][data-theme="emerald"]{ --gold:#1e8449; --accent:#1e8449; }
+html[data-mode="light"][data-theme="sapphire"]{ --gold:#2c6bb3; --accent:#2c6bb3; }
+html[data-mode="light"][data-theme="ruby"]{ --gold:#c0392b; --accent:#c0392b; }
+html[data-mode="light"][data-theme="amethyst"]{ --gold:#7a509a; --accent:#7a509a; }
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
@@ -206,7 +206,7 @@ details p,details li{font-size:13px;color:var(--text-dim);line-height:1.6}
 <div id="modalRoot"></div>
 <script>
 /* ============ SkanNest · app logic ============ */
-const VERSION = "1.0.0";
+const VERSION = "1.1.0";
 const STORE_KEY = "skannest_data_v1";
 
 /* ---------- Storage shim (localStorage → memory fallback) ---------- */
@@ -220,6 +220,36 @@ const Store = (()=>{
     del(k){ try{ ok?localStorage.removeItem(k):(delete mem[k]); }catch(e){ delete mem[k]; } }
   };
 })();
+
+/* ---------- Robust script loader: tries multiple CDNs in order ---------- */
+function loadScriptWithFallback(urls, isReady, id){
+  return new Promise((resolve,reject)=>{
+    if(isReady && isReady()) return resolve(true);
+    if(id && document.getElementById(id)){
+      // already loading — poll until ready
+      let tries=0;
+      const iv=setInterval(()=>{ if(isReady()){ clearInterval(iv); resolve(true); } else if(++tries>150){ clearInterval(iv); reject(new Error("timeout")); } },100);
+      return;
+    }
+    let i=0;
+    const tryNext=()=>{
+      if(i>=urls.length){ reject(new Error("all CDNs failed")); return; }
+      const s=document.createElement("script");
+      if(id) s.id=id;
+      s.src=urls[i++];
+      s.async=true;
+      s.onload=()=>{
+        // some libs (opencv) need extra init time — poll isReady briefly
+        if(!isReady){ resolve(true); return; }
+        let tries=0;
+        const iv=setInterval(()=>{ if(isReady()){ clearInterval(iv); resolve(true); } else if(++tries>150){ clearInterval(iv); tryNext(); } },100);
+      };
+      s.onerror=()=>{ s.remove(); tryNext(); };
+      document.body.appendChild(s);
+    };
+    tryNext();
+  });
+}
 
 /* ---------- Languages: he,en,ru,es,ar ---------- */
 const LANG = {
@@ -262,6 +292,7 @@ const LANG = {
     qr_type_url:"קישור", qr_type_text:"טקסט", qr_type_wifi:"רשת WiFi",
     qr_type_contact:"איש קשר", qr_type_barcode:"ברקוד מוצר",
     scanning:"סורק…", no_camera:"אין גישה למצלמה",
+    cam_denied:"⚠️ ההרשאה למצלמה נדחתה. אפשר גישה בהגדרות הדפדפן ונסה שוב.", cam_none:"לא נמצאה מצלמה במכשיר.", cam_busy:"⚠️ המצלמה תפוסה על ידי אפליקציה אחרת. סגור אותה ונסה שוב.", cam_insecure:"⚠️ המצלמה עובדת רק דרך https:// (או localhost). פתח את האתר בכתובת מאובטחת.",
     // AI
     ai_title:"הגדרות בינה", ai_sub:"חבר מפתח לאיכות OCR מקסימלית",
     provider:"ספק בינה", key_field:"מפתח API", key_ph:"הדבק את המפתח כאן",
@@ -297,7 +328,9 @@ const LANG = {
     // misc
     copied:"✓ הועתק", loading:"טוען…", processing:"מעבד…",
     lib_loading:"טוען כלי עיבוד…", no_text_found:"לא זוהה טקסט",
+    ocr_weak:"⚠️ ה-OCR החינמי מתקשה בתמונה הזו (במיוחד בעברית או צילום לא חד). לתוצאה מדויקת בהרבה, חבר מפתח בחינם והשתמש ב-OCR ברמת Pro.",
     magic_erase:"מחיקת כתמים", enter_text:"הוסף טקסט", add_signature:"הוסף חתימה",
+    sig_step1:"1. צייר את החתימה שלך כאן:", sig_step2:"2. היכן למקם את החתימה?", sig_tap_hint:"הקש על המסמך במקום שבו תרצה את החתימה, וכוונן את הגודל.", sig_next:"המשך למיקום", sig_size:"גודל החתימה", sig_page:"על איזה עמוד?", sig_empty:"⚠️ צייר חתימה קודם", sig_place:"מקם חתימה",
     clear_sig:"נקה", apply:"החל",
   },
   en:{
@@ -335,6 +368,7 @@ const LANG = {
     qr_type_url:"Link", qr_type_text:"Text", qr_type_wifi:"WiFi network",
     qr_type_contact:"Contact", qr_type_barcode:"Product barcode",
     scanning:"Scanning…", no_camera:"No camera access",
+    cam_denied:"⚠️ Camera permission denied. Allow access in browser settings and retry.", cam_none:"No camera found on this device.", cam_busy:"⚠️ Camera is in use by another app. Close it and retry.", cam_insecure:"⚠️ Camera only works over https:// (or localhost). Open the site on a secure URL.",
     ai_title:"AI Settings", ai_sub:"Connect a key for best OCR quality",
     provider:"AI provider", key_field:"API key", key_ph:"Paste your key here",
     model:"Model", refresh_models:"🔄 Refresh models", test_conn:"Test connection",
@@ -363,7 +397,9 @@ const LANG = {
     priv_title:"Privacy Policy",
     copied:"✓ Copied", loading:"Loading…", processing:"Processing…",
     lib_loading:"Loading processing tools…", no_text_found:"No text detected",
+    ocr_weak:"⚠️ Free OCR struggled with this image (especially Hebrew or blurry shots). For far better accuracy, connect a free key and use Pro OCR.",
     magic_erase:"Erase marks", enter_text:"Add text", add_signature:"Add signature",
+    sig_step1:"1. Draw your signature here:", sig_step2:"2. Where to place it?", sig_tap_hint:"Tap the document where you want the signature, then adjust the size.", sig_next:"Next: place it", sig_size:"Signature size", sig_page:"On which page?", sig_empty:"⚠️ Draw a signature first", sig_place:"Place signature",
     clear_sig:"Clear", apply:"Apply",
   },
   ru:{
@@ -401,6 +437,7 @@ const LANG = {
     qr_type_url:"Ссылка", qr_type_text:"Текст", qr_type_wifi:"WiFi сеть",
     qr_type_contact:"Контакт", qr_type_barcode:"Штрихкод товара",
     scanning:"Сканирование…", no_camera:"Нет доступа к камере",
+    cam_denied:"⚠️ Доступ к камере запрещён. Разрешите его в настройках браузера.", cam_none:"Камера не найдена.", cam_busy:"⚠️ Камера занята другим приложением. Закройте его.", cam_insecure:"⚠️ Камера работает только через https:// (или localhost).",
     ai_title:"Настройки ИИ", ai_sub:"Подключите ключ для лучшего OCR",
     provider:"Провайдер ИИ", key_field:"API-ключ", key_ph:"Вставьте ключ сюда",
     model:"Модель", refresh_models:"🔄 Обновить модели", test_conn:"Проверить",
@@ -429,7 +466,9 @@ const LANG = {
     priv_title:"Политика приватности",
     copied:"✓ Скопировано", loading:"Загрузка…", processing:"Обработка…",
     lib_loading:"Загрузка инструментов…", no_text_found:"Текст не найден",
+    ocr_weak:"⚠️ Бесплатный OCR плохо справился с этим изображением. Для лучшей точности подключите ключ и используйте Pro OCR.",
     magic_erase:"Стереть пятна", enter_text:"Добавить текст", add_signature:"Подпись",
+    sig_step1:"1. Нарисуйте подпись здесь:", sig_step2:"2. Где разместить?", sig_tap_hint:"Коснитесь документа в нужном месте и настройте размер.", sig_next:"Далее: разместить", sig_size:"Размер подписи", sig_page:"На какой странице?", sig_empty:"⚠️ Сначала нарисуйте подпись", sig_place:"Разместить",
     clear_sig:"Очистить", apply:"Применить",
   },
   es:{
@@ -467,6 +506,7 @@ const LANG = {
     qr_type_url:"Enlace", qr_type_text:"Texto", qr_type_wifi:"Red WiFi",
     qr_type_contact:"Contacto", qr_type_barcode:"Código de barras",
     scanning:"Escaneando…", no_camera:"Sin acceso a la cámara",
+    cam_denied:"⚠️ Permiso de cámara denegado. Permítelo en los ajustes del navegador.", cam_none:"No se encontró cámara.", cam_busy:"⚠️ La cámara está en uso por otra app. Ciérrala.", cam_insecure:"⚠️ La cámara solo funciona con https:// (o localhost).",
     ai_title:"Ajustes de IA", ai_sub:"Conecta una clave para mejor OCR",
     provider:"Proveedor de IA", key_field:"Clave API", key_ph:"Pega tu clave aquí",
     model:"Modelo", refresh_models:"🔄 Actualizar modelos", test_conn:"Probar conexión",
@@ -495,7 +535,9 @@ const LANG = {
     priv_title:"Política de privacidad",
     copied:"✓ Copiado", loading:"Cargando…", processing:"Procesando…",
     lib_loading:"Cargando herramientas…", no_text_found:"No se detectó texto",
+    ocr_weak:"⚠️ El OCR gratuito tuvo dificultades con esta imagen. Para mayor precisión, conecta una clave y usa Pro OCR.",
     magic_erase:"Borrar manchas", enter_text:"Añadir texto", add_signature:"Firma",
+    sig_step1:"1. Dibuja tu firma aquí:", sig_step2:"2. ¿Dónde colocarla?", sig_tap_hint:"Toca el documento donde quieras la firma y ajusta el tamaño.", sig_next:"Siguiente: colocar", sig_size:"Tamaño de la firma", sig_page:"¿En qué página?", sig_empty:"⚠️ Dibuja una firma primero", sig_place:"Colocar firma",
     clear_sig:"Limpiar", apply:"Aplicar",
   },
   ar:{
@@ -533,6 +575,7 @@ const LANG = {
     qr_type_url:"رابط", qr_type_text:"نص", qr_type_wifi:"شبكة WiFi",
     qr_type_contact:"جهة اتصال", qr_type_barcode:"باركود منتج",
     scanning:"جارٍ المسح…", no_camera:"لا يوجد وصول للكاميرا",
+    cam_denied:"⚠️ تم رفض إذن الكاميرا. اسمح به في إعدادات المتصفح.", cam_none:"لم يتم العثور على كاميرا.", cam_busy:"⚠️ الكاميرا مستخدمة من تطبيق آخر. أغلقه.", cam_insecure:"⚠️ الكاميرا تعمل فقط عبر https:// (أو localhost).",
     ai_title:"إعدادات الذكاء", ai_sub:"اربط مفتاحاً لأفضل جودة OCR",
     provider:"مزود الذكاء", key_field:"مفتاح API", key_ph:"الصق المفتاح هنا",
     model:"النموذج", refresh_models:"🔄 تحديث النماذج", test_conn:"اختبار الاتصال",
@@ -561,7 +604,9 @@ const LANG = {
     priv_title:"سياسة الخصوصية",
     copied:"✓ تم النسخ", loading:"جارٍ التحميل…", processing:"جارٍ المعالجة…",
     lib_loading:"تحميل أدوات المعالجة…", no_text_found:"لم يُكتشف نص",
+    ocr_weak:"⚠️ واجه OCR المجاني صعوبة مع هذه الصورة. لدقة أفضل، اربط مفتاحاً واستخدم OCR بمستوى Pro.",
     magic_erase:"مسح البقع", enter_text:"إضافة نص", add_signature:"توقيع",
+    sig_step1:"1. ارسم توقيعك هنا:", sig_step2:"2. أين تضعه؟", sig_tap_hint:"انقر على المستند حيث تريد التوقيع، ثم اضبط الحجم.", sig_next:"التالي: التحديد", sig_size:"حجم التوقيع", sig_page:"على أي صفحة؟", sig_empty:"⚠️ ارسم توقيعاً أولاً", sig_place:"ضع التوقيع",
     clear_sig:"مسح", apply:"تطبيق",
   }
 };
@@ -832,23 +877,12 @@ let lastCapturedRaw = null;
 
 /* Lazy-load OpenCV.js only when needed */
 function loadOpenCV(){
-  return new Promise((resolve)=>{
-    if(window.cv && window.cv.Mat){ cvReady=true; return resolve(true); }
-    if(document.getElementById("cvScript")){
-      const check=setInterval(()=>{ if(window.cv&&window.cv.Mat){clearInterval(check);cvReady=true;resolve(true);} },200);
-      return;
-    }
-    const s = document.createElement("script");
-    s.id="cvScript";
-    s.src="https://docs.opencv.org/4.10.0/opencv.js";
-    s.async=true;
-    s.onload=()=>{
-      if(window.cv && window.cv.then){ window.cv.then(()=>{cvReady=true;resolve(true);}); }
-      else { const c=setInterval(()=>{ if(window.cv&&window.cv.Mat){clearInterval(c);cvReady=true;resolve(true);} },200); }
-    };
-    s.onerror=()=>{ cvReady=false; resolve(false); };
-    document.body.appendChild(s);
-  });
+  return loadScriptWithFallback([
+    "https://docs.opencv.org/4.10.0/opencv.js",
+    "https://cdn.jsdelivr.net/npm/@techstark/opencv-js@4.10.0-release.1/dist/opencv.js"
+  ], ()=>!!(window.cv && window.cv.Mat), "cvScript")
+    .then(()=>{ cvReady=true; return true; })
+    .catch(()=>{ cvReady=false; return false; });
 }
 
 function renderScan(){
@@ -888,6 +922,13 @@ function renderScan(){
 async function startCamera(){
   stopCamera();
   const hint = document.getElementById("camHint");
+  hint.textContent = T('loading');
+  // Secure-context guard: getUserMedia needs https:// or localhost
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    hint.textContent="";
+    toast(T('cam_insecure'));
+    return;
+  }
   try{
     camStream = await navigator.mediaDevices.getUserMedia({
       video:{ facingMode:{ideal:"environment"}, width:{ideal:1920}, height:{ideal:1080} }, audio:false
@@ -897,11 +938,24 @@ async function startCamera(){
     await v.play();
     hint.textContent = T('cam_hint');
     // lazy load opencv for edge detection in background
-    loadOpenCV().then(ok=>{ if(ok) startEdgeLoop(); });
+    loadOpenCV().then(ok=>{ if(ok && camStream) startEdgeLoop(); });
   }catch(e){
-    hint.textContent = T('no_camera');
-    toast(T('no_camera'));
+    hint.textContent = "";
+    handleCamError(e);
   }
+}
+
+/* Shared camera-error explainer — distinguishes the real cause */
+function handleCamError(e, targetId){
+  let msg;
+  const n = e && e.name;
+  if(!window.isSecureContext && location.protocol!=="http:"){ msg=T('cam_insecure'); }
+  else if(n==="NotAllowedError" || n==="SecurityError"){ msg=T('cam_denied'); }
+  else if(n==="NotFoundError" || n==="OverconstrainedError"){ msg=T('cam_none'); }
+  else if(n==="NotReadableError"){ msg=T('cam_busy'); }
+  else { msg=T('no_camera'); }
+  toast(msg);
+  if(targetId){ const el=document.getElementById(targetId); if(el) el.innerHTML=`<div class="qr-result" style="border-color:var(--danger)">${esc(msg)}</div>`; }
 }
 
 function stopCamera(){
@@ -1152,13 +1206,45 @@ function commitSaveDoc(){
 
 /* ---------- OCR: Free (Tesseract) or Pro (cloud vision) ---------- */
 function loadTesseract(){
-  return new Promise((resolve,reject)=>{
-    if(window.Tesseract) return resolve(true);
-    const s=document.createElement("script");
-    s.src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
-    s.onload=()=>resolve(true); s.onerror=()=>reject(new Error("tesseract load failed"));
-    document.body.appendChild(s);
-  });
+  return loadScriptWithFallback([
+    "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js",
+    "https://unpkg.com/tesseract.js@5/dist/tesseract.min.js",
+    "https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.1/tesseract.min.js"
+  ], ()=>!!window.Tesseract, "tessScript");
+}
+
+/* Upscale + grayscale + light contrast — improves Tesseract accuracy a lot */
+async function preprocessForOCR(dataUrl){
+  try{
+    const img = await loadImg(dataUrl);
+    // upscale small images so text is at least ~1500px wide
+    const targetW = Math.max(img.width, 1500);
+    const scale = targetW/img.width;
+    const c=document.createElement("canvas");
+    c.width=img.width*scale; c.height=img.height*scale;
+    const ctx=c.getContext("2d");
+    ctx.drawImage(img,0,0,c.width,c.height);
+    const im=ctx.getImageData(0,0,c.width,c.height); const d=im.data;
+    // grayscale + gentle contrast stretch
+    for(let i=0;i<d.length;i+=4){
+      let g=0.3*d[i]+0.59*d[i+1]+0.11*d[i+2];
+      g=((g/255-0.5)*1.25+0.5)*255;
+      g=Math.max(0,Math.min(255,g));
+      d[i]=d[i+1]=d[i+2]=g;
+    }
+    ctx.putImageData(im,0,0);
+    return c.toDataURL("image/jpeg",0.95);
+  }catch(e){ return dataUrl; }
+}
+
+/* Heuristic: is the OCR output mostly noise? (many isolated chars, few real words) */
+function looksLikeGibberish(text){
+  const t=(text||"").trim();
+  if(t.length<12) return false;
+  const words=t.split(/\s+/);
+  if(!words.length) return true;
+  const shortOrSymbol=words.filter(w=>w.length<=2 || /[^\wא-ת\u0600-\u06FF]/.test(w)).length;
+  return (shortOrSymbol/words.length) > 0.62;
 }
 
 async function runOCR(){
@@ -1167,6 +1253,7 @@ async function runOCR(){
   area.innerHTML = `<div class="progress"><div class="bar" id="ocrBar"></div></div><p style="color:var(--text-dim);font-size:13px" id="ocrStat">${T('lib_loading')}</p>`;
 
   const provider = state.ai.provider;
+  let ocrHint = "";
   try{
     let text = "";
     if(provider==="tesseract" || !state.ai.key){
@@ -1175,10 +1262,15 @@ async function runOCR(){
       document.getElementById("ocrStat").textContent = T('ocr_running');
       const langCode = state.lang==='ar'?'ara':state.lang==='ru'?'rus':state.lang==='es'?'spa':'heb+eng';
       for(let i=0;i<scanPages.length;i++){
-        const res = await window.Tesseract.recognize(scanPages[i], langCode, {
+        const prepped = await preprocessForOCR(scanPages[i]);
+        const res = await window.Tesseract.recognize(prepped, langCode, {
           logger:m=>{ if(m.status==='recognizing text'){ const b=document.getElementById("ocrBar"); if(b) b.style.width=Math.round(((i+m.progress)/scanPages.length)*100)+"%"; } }
         });
         text += res.data.text + "\n\n";
+      }
+      // If Free OCR produced very low-confidence gibberish, nudge toward Pro
+      if(looksLikeGibberish(text)){
+        ocrHint = `<div class="card" style="border-color:var(--gold);margin-bottom:10px"><p style="font-size:13px;margin:0;line-height:1.6">${T('ocr_weak')}</p><button class="btn outline" style="margin-top:10px" onclick="closeModal();go('ai')">⚙️ ${T('ai_title')}</button></div>`;
       }
     } else {
       // PRO cloud vision OCR
@@ -1190,7 +1282,7 @@ async function runOCR(){
     }
     text = text.trim();
     pendingSave.ocr = text;
-    area.innerHTML = `<label class="fld">${T('ocr_text')}</label>
+    area.innerHTML = ocrHint + `<label class="fld">${T('ocr_text')}</label>
       <textarea id="ocrText" oninput="pendingSave.ocr=this.value">${esc(text||T('no_text_found'))}</textarea>`;
     toast(T('ocr_done'));
   }catch(e){
@@ -1267,13 +1359,11 @@ async function openaiVision(prompt,dataUrl){
 
 /* ---------- Export: PDF (jsPDF) ---------- */
 function loadJsPDF(){
-  return new Promise((resolve,reject)=>{
-    if(window.jspdf) return resolve(true);
-    const s=document.createElement("script");
-    s.src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js";
-    s.onload=()=>resolve(true); s.onerror=()=>reject(new Error("jspdf load failed"));
-    document.body.appendChild(s);
-  });
+  return loadScriptWithFallback([
+    "https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js",
+    "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js",
+    "https://unpkg.com/jspdf@2.5.2/dist/jspdf.umd.min.js"
+  ], ()=>!!window.jspdf, "jspdfScript");
 }
 
 async function exportPDF(doc){
@@ -1298,13 +1388,11 @@ async function exportPDF(doc){
 
 /* ---------- Export: Word (docx via CDN) ---------- */
 function loadDocx(){
-  return new Promise((resolve,reject)=>{
-    if(window.docx) return resolve(true);
-    const s=document.createElement("script");
-    s.src="https://cdnjs.cloudflare.com/ajax/libs/docx/8.5.0/docx.umd.min.js";
-    s.onload=()=>resolve(true); s.onerror=()=>reject(new Error("docx load failed"));
-    document.body.appendChild(s);
-  });
+  return loadScriptWithFallback([
+    "https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js",
+    "https://cdnjs.cloudflare.com/ajax/libs/docx/8.5.0/docx.umd.min.js",
+    "https://unpkg.com/docx@8.5.0/build/index.umd.js"
+  ], ()=>!!window.docx, "docxScript");
 }
 
 async function exportWord(doc){
@@ -1486,9 +1574,10 @@ async function ocrExistingDoc(id){
     if(state.ai.provider==="tesseract"||!state.ai.key){
       await loadTesseract();
       const lc = state.lang==='ar'?'ara':state.lang==='ru'?'rus':state.lang==='es'?'spa':'heb+eng';
-      for(const p of d.pages){ const r=await window.Tesseract.recognize(p,lc); text+=r.data.text+"\n\n"; }
+      for(const p of d.pages){ const prepped=await preprocessForOCR(p); const r=await window.Tesseract.recognize(prepped,lc); text+=r.data.text+"\n\n"; }
     } else { for(const p of d.pages){ text+=await cloudOCR(p)+"\n\n"; } }
     d.ocr=text.trim(); saveState(); renderApp(); toast(T('ocr_done'));
+    if((state.ai.provider==="tesseract"||!state.ai.key) && looksLikeGibberish(d.ocr)) toast(T('ocr_weak'));
   }catch(e){ toast("⚠️ "+e.message); }
 }
 async function translateDoc(id){
@@ -1556,40 +1645,95 @@ function doMerge(){
 
 /* ---------- Signature pad (Fill & Sign) ---------- */
 let sigCtx, sigDrawing=false;
+let _sigDataUrl=null, _sigPageIdx=0;
 function openSignPad(id){
+  const d=getDoc(id); if(!d) return;
+  _sigPageIdx = d.pages.length-1;
+  const pageOpts = d.pages.length>1
+    ? `<label class="fld">${T('sig_page')}</label><select id="sigPageSel" onchange="_sigPageIdx=+this.value">${d.pages.map((p,i)=>`<option value="${i}">${T('pages')} ${i+1}</option>`).join("")}</select>`
+    : "";
   showModal(`<h3>✍️ ${T('add_signature')}</h3>
-    <canvas id="sigPad" width="380" height="180"></canvas>
+    <p style="color:var(--text-dim);font-size:13px;margin-bottom:8px">${T('sig_step1')}</p>
+    <canvas id="sigPad" width="380" height="160"></canvas>
+    ${pageOpts}
     <div class="btn-row" style="margin-top:10px">
       <button class="btn secondary" onclick="clearSig()">${T('clear_sig')}</button>
-      <button class="btn" onclick="applySig('${id}')">${T('apply')}</button>
+      <button class="btn" onclick="goPlaceSig('${id}')">${T('sig_next')} ${isRTL()?'←':'→'}</button>
     </div>`);
   setTimeout(()=>initSigPad(),50);
 }
 function initSigPad(){
   const c=document.getElementById("sigPad"); if(!c) return;
-  const rect=c.getBoundingClientRect(); c.width=rect.width; c.height=180;
+  const rect=c.getBoundingClientRect(); c.width=rect.width||360; c.height=160;
   sigCtx=c.getContext("2d");
-  sigCtx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--gold')||'#d4af37';
-  sigCtx.lineWidth=2.5; sigCtx.lineCap="round";
+  sigCtx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--gold').trim()||'#d4af37';
+  sigCtx.lineWidth=2.8; sigCtx.lineCap="round"; sigCtx.lineJoin="round";
   const pos=e=>{ const r=c.getBoundingClientRect(); const t=e.touches?e.touches[0]:e; return {x:t.clientX-r.left,y:t.clientY-r.top}; };
   const start=e=>{ sigDrawing=true; const p=pos(e); sigCtx.beginPath(); sigCtx.moveTo(p.x,p.y); e.preventDefault(); };
   const move=e=>{ if(!sigDrawing)return; const p=pos(e); sigCtx.lineTo(p.x,p.y); sigCtx.stroke(); e.preventDefault(); };
   const end=()=>sigDrawing=false;
-  c.addEventListener("mousedown",start); c.addEventListener("mousemove",move); c.addEventListener("mouseup",end);
+  c.addEventListener("mousedown",start); c.addEventListener("mousemove",move); c.addEventListener("mouseup",end); c.addEventListener("mouseleave",end);
   c.addEventListener("touchstart",start,{passive:false}); c.addEventListener("touchmove",move,{passive:false}); c.addEventListener("touchend",end);
 }
-function clearSig(){ const c=document.getElementById("sigPad"); sigCtx.clearRect(0,0,c.width,c.height); }
-async function applySig(id){
-  const d=getDoc(id); if(!d) return;
+function clearSig(){ const c=document.getElementById("sigPad"); if(sigCtx) sigCtx.clearRect(0,0,c.width,c.height); }
+
+/* Step 2: tap on the page to choose WHERE the signature goes */
+function goPlaceSig(id){
   const sig=document.getElementById("sigPad");
-  const lastPage=d.pages[d.pages.length-1];
-  const img=await loadImg(lastPage);
+  // check the signature isn't blank
+  const blank=document.createElement("canvas"); blank.width=sig.width; blank.height=sig.height;
+  if(sig.toDataURL()===blank.toDataURL()){ toast(T('sig_empty')); return; }
+  _sigDataUrl=sig.toDataURL("image/png");
+  const d=getDoc(id);
+  showModal(`<h3>✍️ ${T('sig_step2')}</h3>
+    <p style="color:var(--text-dim);font-size:13px;margin-bottom:8px">${T('sig_tap_hint')}</p>
+    <div style="position:relative;display:inline-block;width:100%">
+      <img id="sigPreview" src="${d.pages[_sigPageIdx]}" style="width:100%;border-radius:10px;border:1px solid var(--border);display:block" onclick="placeSigAt(event,'${id}')">
+      <img id="sigGhost" src="${_sigDataUrl}" style="position:absolute;width:30%;pointer-events:none;opacity:.9;display:none">
+    </div>
+    <label class="fld">${T('sig_size')}</label>
+    <input type="range" id="sigSize" min="15" max="55" value="30" style="width:100%" oninput="moveSigGhostSize()">
+    <div class="btn-row" style="margin-top:12px">
+      <button class="btn secondary" onclick="openSignPad('${id}')">${isRTL()?'→':'←'} ${T('back')}</button>
+      <button class="btn" onclick="confirmSig('${id}')" id="sigConfirmBtn" disabled>${T('apply')}</button>
+    </div>`);
+}
+let _sigPos=null;
+function placeSigAt(ev,id){
+  const img=document.getElementById("sigPreview");
+  const r=img.getBoundingClientRect();
+  const xPct=(ev.clientX-r.left)/r.width, yPct=(ev.clientY-r.top)/r.height;
+  _sigPos={xPct,yPct};
+  const ghost=document.getElementById("sigGhost");
+  const size=+document.getElementById("sigSize").value;
+  ghost.style.display="block";
+  ghost.style.width=size+"%";
+  // center ghost on tap point
+  ghost.style.left=(xPct*100 - size/2)+"%";
+  const gw=r.width*size/100, gh=gw*(160/ (document.getElementById("sigPad")?document.getElementById("sigPad").width:360));
+  ghost.style.top=(ev.clientY-r.top-gh/2)+"px";
+  document.getElementById("sigConfirmBtn").disabled=false;
+}
+function moveSigGhostSize(){
+  if(!_sigPos) return;
+  const ghost=document.getElementById("sigGhost");
+  const size=+document.getElementById("sigSize").value;
+  ghost.style.width=size+"%";
+  ghost.style.left=(_sigPos.xPct*100 - size/2)+"%";
+}
+async function confirmSig(id){
+  if(!_sigPos){ toast(T('sig_tap_hint')); return; }
+  const d=getDoc(id); if(!d) return;
+  const img=await loadImg(d.pages[_sigPageIdx]);
   const c=document.createElement("canvas"); c.width=img.width; c.height=img.height;
   const ctx=c.getContext("2d"); ctx.drawImage(img,0,0);
-  const sw=img.width*0.3, sh=sw*(sig.height/sig.width);
-  ctx.drawImage(sig, img.width*0.62, img.height-sh-img.height*0.05, sw, sh);
-  d.pages[d.pages.length-1]=c.toDataURL("image/jpeg",0.9);
-  saveState(); closeModal(); renderApp(); toast(T('done'));
+  const sig=await loadImg(_sigDataUrl);
+  const sizePct=+document.getElementById("sigSize").value/100;
+  const sw=img.width*sizePct, sh=sw*(sig.height/sig.width);
+  const x=_sigPos.xPct*img.width - sw/2, y=_sigPos.yPct*img.height - sh/2;
+  ctx.drawImage(sig, Math.max(0,x), Math.max(0,y), sw, sh);
+  d.pages[_sigPageIdx]=c.toDataURL("image/jpeg",0.92);
+  saveState(); _sigPos=null; _sigDataUrl=null; closeModal(); renderApp(); toast(T('done'));
 }
 function addTextToDoc(id){
   showModal(`<h3>🔤 ${T('enter_text')}</h3>
@@ -1627,34 +1771,45 @@ function renderQR(){
   </div>`;
 }
 
-function loadJsQR(){
-  return new Promise((resolve,reject)=>{
-    if(window.jsQR) return resolve(true);
-    const s=document.createElement("script");
-    s.src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js";
-    s.onload=()=>resolve(true); s.onerror=()=>reject(new Error("jsqr load"));
-    document.body.appendChild(s);
-  });
+let zxingReader=null;
+function loadZXing(){
+  return loadScriptWithFallback([
+    "https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js",
+    "https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"
+  ], ()=>!!window.ZXing, "zxingScript");
 }
 
 async function startQR(){
   stopQR();
   const hint=document.getElementById("qrHint");
+  hint.textContent=T('loading');
   try{
     qrStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
-    const v=document.getElementById("qrVideo"); v.srcObject=qrStream; await v.play();
+    const v=document.getElementById("qrVideo"); v.srcObject=qrStream;
+    await v.play();
     hint.textContent=T('scanning');
-    // Prefer native BarcodeDetector (Chrome/Android), fallback to jsQR (iOS/Safari)
+    // Prefer native BarcodeDetector (reads QR + linear). Fallback: ZXing (QR + EAN/UPC/Code128, works on iOS).
     if("BarcodeDetector" in window){
-      try{ qrDetector=new BarcodeDetector({formats:["qr_code","ean_13","ean_8","code_128","code_39","upc_a","upc_e"]}); }catch(e){ qrDetector=null; }
+      try{
+        const fmts = await BarcodeDetector.getSupportedFormats();
+        const want = ["qr_code","ean_13","ean_8","code_128","code_39","upc_a","upc_e","itf","codabar"].filter(f=>fmts.includes(f));
+        qrDetector = new BarcodeDetector({formats: want.length?want:["qr_code"]});
+      }catch(e){ qrDetector=null; }
     }
-    if(!qrDetector){ await loadJsQR(); }
+    if(!qrDetector){
+      await loadZXing();
+      zxingReader = new window.ZXing.BrowserMultiFormatReader();
+    }
     qrLoop();
-  }catch(e){ hint.textContent=T('no_camera'); toast(T('no_camera')); }
+  }catch(e){
+    hint.textContent="";
+    handleCamError(e, "qrResult");
+  }
 }
 function stopQR(){
   if(qrLoopId){ cancelAnimationFrame(qrLoopId); qrLoopId=null; }
   if(qrStream){ qrStream.getTracks().forEach(t=>t.stop()); qrStream=null; }
+  if(zxingReader){ try{ zxingReader.reset(); }catch(e){} zxingReader=null; }
   qrDetector=null;
 }
 async function qrLoop(){
@@ -1665,12 +1820,13 @@ async function qrLoop(){
       if(qrDetector){
         const codes=await qrDetector.detect(v);
         if(codes.length){ onQRFound(codes[0].rawValue, codes[0].format); return; }
-      } else if(window.jsQR){
+      } else if(zxingReader){
         const c=document.createElement("canvas"); c.width=v.videoWidth; c.height=v.videoHeight;
-        const ctx=c.getContext("2d"); ctx.drawImage(v,0,0);
-        const img=ctx.getImageData(0,0,c.width,c.height);
-        const code=window.jsQR(img.data,c.width,c.height);
-        if(code){ onQRFound(code.data,"qr_code"); return; }
+        c.getContext("2d").drawImage(v,0,0);
+        try{
+          const res = zxingReader.decodeFromCanvas(c);
+          if(res && res.getText()){ onQRFound(res.getText(), (res.getBarcodeFormat&&String(res.getBarcodeFormat()))||""); return; }
+        }catch(err){ /* NotFoundException each frame is normal */ }
       }
     }catch(e){}
   }

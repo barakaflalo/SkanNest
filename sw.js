@@ -1,5 +1,5 @@
 /* SkanNest Service Worker */
-const VERSION = "skannest-v1";
+const VERSION = "skannest-v2";
 const CORE = ["./","./index.html","./manifest.json","./icon-192.png","./icon-512.png"];
 
 self.addEventListener("install", e=>{
@@ -13,7 +13,7 @@ self.addEventListener("activate", e=>{
 self.addEventListener("fetch", e=>{
   const url = e.request.url;
   // never cache API calls or CDN libs — always network
-  if(/googleapis|openai|anthropic|jsdelivr|cloudflare|opencv|openfoodfacts/.test(url)){
+  if(/googleapis|openai|anthropic|jsdelivr|cloudflare|unpkg|opencv|openfoodfacts/.test(url)){
     return; // let it go to network normally
   }
   e.respondWith(
