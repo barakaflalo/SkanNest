@@ -164,6 +164,12 @@ textarea{resize:vertical;min-height:120px;line-height:1.6}
 .fs-layer{position:absolute;inset:0;pointer-events:none}
 .fs-anno{position:absolute;cursor:move;user-select:none;white-space:pre;line-height:1.2;padding:2px 4px;border:1px dashed transparent;transform:translate(-2px,-2px);pointer-events:auto;touch-action:none}
 .fs-anno.sig-anno{border:1px dashed transparent}
+.fs-anno.placing{border:2px solid var(--gold);background:rgba(212,175,55,.12);box-shadow:0 0 0 9999px rgba(0,0,0,.02)}
+.fs-placebar{position:fixed;bottom:0;left:0;right:0;z-index:80;background:var(--surface);border-top:2px solid var(--gold);box-shadow:0 -4px 20px var(--shadow);padding:14px 16px calc(16px + env(safe-area-inset-bottom));animation:slideUp .2s}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:none}}
+.fs-placebar-inner{max-width:900px;margin:0 auto}
+.fs-placebar input[type=range]{height:34px}
+.fs-placebar .color-dot{width:34px;height:34px}
 .fs-anno .del-anno{position:absolute;top:-14px;inset-inline-end:-14px;width:30px;height:30px;border-radius:50%;background:var(--danger);color:#fff;border:2px solid #fff;font-size:15px;display:none;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.4);z-index:3}
 .fs-anno.sel .del-anno{display:flex}
 .fs-anno .resize-h{position:absolute;bottom:-12px;inset-inline-start:-12px;width:26px;height:26px;border-radius:50%;background:var(--gold);border:2px solid #fff;cursor:nwse-resize;box-shadow:0 2px 8px rgba(0,0,0,.4);z-index:3;touch-action:none}
@@ -232,7 +238,7 @@ details p,details li{font-size:13px;color:var(--text-dim);line-height:1.6}
 <div id="modalRoot"></div>
 <script>
 /* ============ SkanNest · app logic ============ */
-const VERSION = "1.3.1";
+const VERSION = "1.4.0";
 const STORE_KEY = "skannest_data_v1";
 
 /* ---------- Storage shim (localStorage → memory fallback) ---------- */
@@ -294,6 +300,7 @@ const LANG = {
     fill_how:"איך זה עובד?", fill_step1:"העלה PDF או תמונה", fill_step2:"בחר '🔤 טקסט' והקש על המסמך היכן למלא", fill_step3:"בחר '✍️ חתימה' וחתום בכתב יד או בהקלדה", fill_step4:"ייצא PDF מוכן ושתף",
     fill_tap_text:"הקש על המסמך כדי להוסיף טקסט", fill_tap_sign:"הקש על המסמך כדי להוסיף חתימה", fill_tap_here:"הקש להקלדה", fill_color:"צבע הטקסט",
     fill_move:"בחר/הזז", fill_undo:"בטל", fill_clear:"נקה", fill_tap_select:"הקש על טקסט/חתימה כדי לבחור, לגרור להזזה, לשנות גודל או למחוק", fill_placed:"✓ נוסף — גרור להזזה, או השתמש בידיות", fill_nothing_undo:"אין מה לבטל", fill_clear_q:"למחוק את הכל?", fill_clear_d:"כל הטקסטים והחתימות שהוספת יימחקו.",
+    fill_tap_add:"בחר 🔤 טקסט או ✍️ חתימה, ואז הקש על המסמך", fill_place_hint_text:"גרור את הטקסט למקום, וקבע גודל למטה", fill_place_hint_sign:"גרור את החתימה למקום, וקבע גודל למטה", fill_placing_text:"מיקום טקסט", fill_placing_sign:"מיקום חתימה", fill_drag_hint:"גרור להזזה", fill_size_label:"גודל",
     fill_exit_q:"לצאת בלי לייצא?", fill_exit_d:"השינויים לא יישמרו. ייצא PDF כדי לשמור.",
     sig_draw:"כתב יד", sig_type:"הקלדה", sig_your_name:"הקלד את שמך",
     preview_title:"תצוגה מקדימה", edit_bounds:"ערוך גבולות",
@@ -384,6 +391,7 @@ const LANG = {
     fill_how:"How it works", fill_step1:"Upload a PDF or image", fill_step2:"Pick '🔤 Text' and tap where to fill", fill_step3:"Pick '✍️ Sign' and sign by hand or typing", fill_step4:"Export a finished PDF and share",
     fill_tap_text:"Tap the document to add text", fill_tap_sign:"Tap the document to add a signature", fill_tap_here:"Tap to type", fill_color:"Text color",
     fill_move:"Select/Move", fill_undo:"Undo", fill_clear:"Clear", fill_tap_select:"Tap a text/signature to select — drag to move, resize, or delete", fill_placed:"✓ Added — drag to move, or use the handles", fill_nothing_undo:"Nothing to undo", fill_clear_q:"Clear everything?", fill_clear_d:"All text and signatures you added will be removed.",
+    fill_tap_add:"Pick 🔤 Text or ✍️ Sign, then tap the document", fill_place_hint_text:"Drag the text into place, set the size below", fill_place_hint_sign:"Drag the signature into place, set the size below", fill_placing_text:"Placing text", fill_placing_sign:"Placing signature", fill_drag_hint:"drag to move", fill_size_label:"Size",
     fill_exit_q:"Exit without exporting?", fill_exit_d:"Changes won't be saved. Export a PDF to keep them.",
     sig_draw:"Handwrite", sig_type:"Type", sig_your_name:"Type your name",
     preview_title:"Preview", edit_bounds:"Edit borders",
@@ -463,6 +471,7 @@ const LANG = {
     fill_how:"Как это работает", fill_step1:"Загрузите PDF или изображение", fill_step2:"Выберите '🔤 Текст' и коснитесь места", fill_step3:"Выберите '✍️ Подпись' — от руки или печатью", fill_step4:"Экспортируйте готовый PDF",
     fill_tap_text:"Коснитесь документа, чтобы добавить текст", fill_tap_sign:"Коснитесь, чтобы добавить подпись", fill_tap_here:"Нажмите для ввода", fill_color:"Цвет текста",
     fill_move:"Выбрать/Двигать", fill_undo:"Отменить", fill_clear:"Очистить", fill_tap_select:"Коснитесь текста/подписи — перетащите, измените размер или удалите", fill_placed:"✓ Добавлено — перетащите или используйте маркеры", fill_nothing_undo:"Нечего отменять", fill_clear_q:"Очистить всё?", fill_clear_d:"Весь добавленный текст и подписи будут удалены.",
+    fill_tap_add:"Выберите 🔤 Текст или ✍️ Подпись, затем коснитесь документа", fill_place_hint_text:"Перетащите текст, задайте размер ниже", fill_place_hint_sign:"Перетащите подпись, задайте размер ниже", fill_placing_text:"Размещение текста", fill_placing_sign:"Размещение подписи", fill_drag_hint:"перетащите", fill_size_label:"Размер",
     fill_exit_q:"Выйти без экспорта?", fill_exit_d:"Изменения не сохранятся. Экспортируйте PDF.",
     sig_draw:"От руки", sig_type:"Печать", sig_your_name:"Введите имя",
     preview_title:"Предпросмотр", edit_bounds:"Изменить границы",
@@ -542,6 +551,7 @@ const LANG = {
     fill_how:"Cómo funciona", fill_step1:"Sube un PDF o imagen", fill_step2:"Elige '🔤 Texto' y toca dónde rellenar", fill_step3:"Elige '✍️ Firma' a mano o escribiendo", fill_step4:"Exporta un PDF listo y compártelo",
     fill_tap_text:"Toca el documento para añadir texto", fill_tap_sign:"Toca para añadir una firma", fill_tap_here:"Toca para escribir", fill_color:"Color del texto",
     fill_move:"Seleccionar/Mover", fill_undo:"Deshacer", fill_clear:"Limpiar", fill_tap_select:"Toca un texto/firma para seleccionar — arrastra, redimensiona o elimina", fill_placed:"✓ Añadido — arrastra para mover o usa los tiradores", fill_nothing_undo:"Nada que deshacer", fill_clear_q:"¿Limpiar todo?", fill_clear_d:"Se eliminarán todos los textos y firmas añadidos.",
+    fill_tap_add:"Elige 🔤 Texto o ✍️ Firma, luego toca el documento", fill_place_hint_text:"Arrastra el texto, ajusta el tamaño abajo", fill_place_hint_sign:"Arrastra la firma, ajusta el tamaño abajo", fill_placing_text:"Colocando texto", fill_placing_sign:"Colocando firma", fill_drag_hint:"arrastra para mover", fill_size_label:"Tamaño",
     fill_exit_q:"¿Salir sin exportar?", fill_exit_d:"Los cambios no se guardarán. Exporta un PDF.",
     sig_draw:"A mano", sig_type:"Escribir", sig_your_name:"Escribe tu nombre",
     preview_title:"Vista previa", edit_bounds:"Editar bordes",
@@ -621,6 +631,7 @@ const LANG = {
     fill_how:"كيف يعمل", fill_step1:"ارفع PDF أو صورة", fill_step2:"اختر '🔤 نص' وانقر على مكان الملء", fill_step3:"اختر '✍️ توقيع' بخط اليد أو الكتابة", fill_step4:"صدّر PDF جاهزاً وشاركه",
     fill_tap_text:"انقر على المستند لإضافة نص", fill_tap_sign:"انقر لإضافة توقيع", fill_tap_here:"انقر للكتابة", fill_color:"لون النص",
     fill_move:"تحديد/تحريك", fill_undo:"تراجع", fill_clear:"مسح", fill_tap_select:"انقر على نص/توقيع للتحديد — اسحب للتحريك أو غيّر الحجم أو احذف", fill_placed:"✓ أُضيف — اسحب للتحريك أو استخدم المقابض", fill_nothing_undo:"لا شيء للتراجع", fill_clear_q:"مسح الكل؟", fill_clear_d:"سيتم حذف كل النصوص والتواقيع المضافة.",
+    fill_tap_add:"اختر 🔤 نص أو ✍️ توقيع، ثم انقر على المستند", fill_place_hint_text:"اسحب النص إلى مكانه، واضبط الحجم بالأسفل", fill_place_hint_sign:"اسحب التوقيع إلى مكانه، واضبط الحجم بالأسفل", fill_placing_text:"وضع النص", fill_placing_sign:"وضع التوقيع", fill_drag_hint:"اسحب للتحريك", fill_size_label:"الحجم",
     fill_exit_q:"الخروج دون تصدير؟", fill_exit_d:"لن تُحفظ التغييرات. صدّر PDF للحفظ.",
     sig_draw:"بخط اليد", sig_type:"كتابة", sig_your_name:"اكتب اسمك",
     preview_title:"معاينة", edit_bounds:"تعديل الحدود",
@@ -2084,6 +2095,7 @@ let fsPages=[];        // array of {url, w, h, annos:[]}
 let fsTool="text";     // text | sign | none
 let fsColor="#1a56db"; // default ink blue
 let fsSelected=null;   // {page, idx}
+let fsPlacing=null;    // {page, idx} — item currently in placement/sizing mode
 let fsSigDataUrl=null;  // reusable signature (handwritten or typed)
 
 function loadPdfJs(){
@@ -2120,20 +2132,19 @@ function renderFillSign(){
   }
   // editor view
   const colors=["#1a56db","#000000","#c0392b","#0a7d33","#8a2be2","#d4af37"];
-  const hint = fsTool==='text'?T('fill_tap_text') : fsTool==='sign'?T('fill_tap_sign') : T('fill_tap_select');
+  const placing = fsPlacing ? fsPages[fsPlacing.page].annos[fsPlacing.idx] : null;
+  const hint = placing
+      ? (placing.type==='text' ? T('fill_place_hint_text') : T('fill_place_hint_sign'))
+      : T('fill_tap_add');
   return `${topBar()}
-  <div class="screen active">
+  <div class="screen active" style="${placing?'padding-bottom:220px':''}">
     <button class="back-btn" onclick="fsConfirmExit()">${isRTL()?'→':'←'} ${T('back')}</button>
-    <div class="fs-toolbar">
-      <button class="tool-btn ${fsTool==='select'?'on':''}" onclick="fsSetTool('select')">✋ ${T('fill_move')}</button>
+    ${placing ? '' : `<div class="fs-toolbar">
       <button class="tool-btn ${fsTool==='text'?'on':''}" onclick="fsSetTool('text')">🔤 ${T('enter_text')}</button>
       <button class="tool-btn ${fsTool==='sign'?'on':''}" onclick="fsSetTool('sign')">✍️ ${T('sign')}</button>
       <button class="tool-btn" onclick="fsUndo()">↩️ ${T('fill_undo')}</button>
       <button class="tool-btn" onclick="fsClearAll()" style="color:var(--danger)">🗑️ ${T('fill_clear')}</button>
-      <div class="color-dots" style="align-items:center;padding:0 4px">
-        ${colors.map(c=>`<div class="color-dot ${fsColor===c?'on':''}" style="background:${c}" onclick="fsSetColor('${c}')"></div>`).join("")}
-      </div>
-    </div>
+    </div>`}
     <p class="screen-sub" style="margin:4px 0 12px">💡 ${hint}</p>
     <div id="fsPages">
       ${fsPages.map((pg,pi)=>`
@@ -2142,12 +2153,40 @@ function renderFillSign(){
           <div class="fs-layer" id="fsLayer${pi}"></div>
         </div>`).join("")}
     </div>
-    <div class="btn-row">
+    ${placing ? '' : `<div class="btn-row">
       <button class="btn secondary" onclick="document.getElementById('fsFile2').click()">➕ ${T('add_page')}</button>
       <input type="file" id="fsFile2" accept="application/pdf,image/*" class="hidden" onchange="fsHandleUpload(event)">
       <button class="btn" onclick="fsExport()">⬇️ ${T('export_pdf')}</button>
     </div>
-    <button class="btn secondary" style="margin-top:10px" onclick="fsShare()">📤 ${T('share')}</button>
+    <button class="btn secondary" style="margin-top:10px" onclick="fsShare()">📤 ${T('share')}</button>`}
+  </div>
+  ${placing ? fsPlacementBar(placing, colors) : ''}`;
+}
+
+/* Fixed bottom bar shown while placing/sizing an item — the user's requested design */
+function fsPlacementBar(a, colors){
+  const isText = a.type==="text";
+  const sizeVal = isText ? (a.size||0.035) : (a.wPct||0.3);
+  const sizeMin = isText ? 0.02 : 0.08;
+  const sizeMax = isText ? 0.12 : 0.85;
+  return `<div class="fs-placebar">
+    <div class="fs-placebar-inner">
+      <div class="row-between" style="margin-bottom:4px">
+        <b style="color:var(--gold)">${isText?('🔤 '+T('fill_placing_text')):('✍️ '+T('fill_placing_sign'))}</b>
+        <span style="font-size:12px;color:var(--text-dim)">${T('fill_drag_hint')}</span>
+      </div>
+      <label class="fld" style="margin:6px 0 2px">${T('fill_size_label')}</label>
+      <input type="range" id="fsSizeSlider" min="${sizeMin}" max="${sizeMax}" step="0.004" value="${sizeVal}"
+        style="width:100%" oninput="fsPlaceSize(this.value)">
+      ${isText?`<div class="color-dots" style="margin-top:8px;justify-content:center">
+        ${colors.map(c=>`<div class="color-dot ${a.color===c?'on':''}" style="background:${c}" onclick="fsPlaceColor('${c}')"></div>`).join("")}
+      </div>`:''}
+      <div class="btn-row" style="margin-top:10px">
+        ${isText?`<button class="btn secondary" onclick="fsEditPlacingText()">✏️ ${T('edit')}</button>`:''}
+        <button class="btn danger" onclick="fsDeletePlacing()">🗑️ ${T('delete')}</button>
+        <button class="btn" onclick="fsConfirmPlace()">✓ ${T('confirm')}</button>
+      </div>
+    </div>
   </div>`;
 }
 
@@ -2197,8 +2236,6 @@ async function fsLoadDoc(id){
   renderApp(); setTimeout(fsRenderAllAnnos,60);
 }
 
-function fsSetTool(t){ fsTool=t; fsSelected=null; renderApp(); setTimeout(fsRenderAllAnnos,40); }
-
 /* ---- undo history ---- */
 let fsHistory=[];
 function fsSnapshot(){
@@ -2228,75 +2265,114 @@ function fsSetColor(c){
 
 function fsSetTool(t){ fsTool=t; fsSelected=null; renderApp(); setTimeout(fsRenderAllAnnos,40); }
 
-/* tap on a page → add text / signature (centered on the tap), or clear selection in move mode */
+/* tap on a page → add text / signature centered on the tap, then enter PLACEMENT mode */
 function fsPageTap(ev, pi){
-  if(fsTool==="select"){ fsSelected=null; fsRenderAllAnnos(); return; }
-  if(fsTool!=="text" && fsTool!=="sign"){ return; }
+  if(fsPlacing) return;                 // already placing something
+  if(fsTool!=="text" && fsTool!=="sign") return;
   const img=ev.currentTarget;
   const r=img.getBoundingClientRect();
   const xPct=(ev.clientX-r.left)/r.width, yPct=(ev.clientY-r.top)/r.height;
   if(fsTool==="text"){
     fsSnapshot();
-    // xPct is the LEFT edge for text; nudge so tap point is near the start
     const anno={type:"text", xPct, yPct, text:"", color:fsColor, size:0.035};
     fsPages[pi].annos.push(anno);
-    fsRenderAllAnnos();
-    fsEditText(pi, fsPages[pi].annos.length-1, true);
+    const idx=fsPages[pi].annos.length-1;
+    fsEditText(pi, idx, true);          // type the text first, then placement mode opens
   } else if(fsTool==="sign"){
     if(!fsSigDataUrl){ openFsSignature(pi, xPct, yPct); }
     else {
       fsSnapshot();
       const wPct=0.3;
-      // center the signature on the tap point
       fsPages[pi].annos.push({type:"sign", xPct:xPct - wPct/2, yPct:yPct - wPct*0.18, url:fsSigDataUrl, wPct});
-      fsSelected={page:pi, idx:fsPages[pi].annos.length-1};
-      fsTool="select"; // after placing, switch to move mode so user can adjust immediately
-      renderApp(); setTimeout(fsRenderAllAnnos,40);
-      toast(T('fill_placed'));
+      fsEnterPlacing(pi, fsPages[pi].annos.length-1);
     }
   }
+}
+
+/* enter placement mode for an item */
+function fsEnterPlacing(pi, ai){
+  fsPlacing={page:pi, idx:ai};
+  fsSelected={page:pi, idx:ai};
+  renderApp();
+  setTimeout(fsRenderAllAnnos,40);
 }
 
 function fsRenderAllAnnos(){
   fsPages.forEach((pg,pi)=>{
     const wrap=document.getElementById("fsPage"+pi);
     const layer=document.getElementById("fsLayer"+pi); if(!layer||!wrap) return;
-    const pageW = wrap.clientWidth || 360;   // display width of the page
+    const pageW = wrap.clientWidth || 360;
     layer.innerHTML=pg.annos.map((a,ai)=>{
-      const sel = fsSelected && fsSelected.page===pi && fsSelected.idx===ai;
-      const delBtn = `<button class="del-anno" onmousedown="event.stopPropagation()" ontouchstart="event.stopPropagation()" onclick="fsDelAnno(event,${pi},${ai})">✕</button>`;
-      const sizeH = sel ? `<span class="resize-h" onmousedown="fsResizeDown(event,${pi},${ai})" ontouchstart="fsResizeDown(event,${pi},${ai})"></span>` : "";
+      const isPlacing = fsPlacing && fsPlacing.page===pi && fsPlacing.idx===ai;
+      const cls = isPlacing ? 'placing' : '';
       if(a.type==="text"){
-        const fontPx = (a.size||0.035) * pageW;   // a.size = fraction of PAGE width → px
-        return `<div class="fs-anno ${sel?'sel':''}" style="left:${a.xPct*100}%;top:${a.yPct*100}%;color:${a.color};font-size:${fontPx}px"
+        const fontPx = (a.size||0.035) * pageW;
+        return `<div class="fs-anno ${cls}" style="left:${a.xPct*100}%;top:${a.yPct*100}%;color:${a.color};font-size:${fontPx}px"
           onmousedown="fsAnnoDown(event,${pi},${ai})" ontouchstart="fsAnnoDown(event,${pi},${ai})"
-          ondblclick="fsEditText(${pi},${ai})">${esc(a.text||T('fill_tap_here'))}${delBtn}${sizeH}</div>`;
+          onclick="fsTapAnno(event,${pi},${ai})">${esc(a.text||T('fill_tap_here'))}</div>`;
       } else {
-        return `<div class="fs-anno sig-anno ${sel?'sel':''}" style="left:${a.xPct*100}%;top:${a.yPct*100}%;width:${a.wPct*100}%"
-          onmousedown="fsAnnoDown(event,${pi},${ai})" ontouchstart="fsAnnoDown(event,${pi},${ai})"><img src="${a.url}" style="width:100%;display:block;pointer-events:none">${delBtn}${sizeH}</div>`;
+        return `<div class="fs-anno sig-anno ${cls}" style="left:${a.xPct*100}%;top:${a.yPct*100}%;width:${a.wPct*100}%"
+          onmousedown="fsAnnoDown(event,${pi},${ai})" ontouchstart="fsAnnoDown(event,${pi},${ai})"
+          onclick="fsTapAnno(event,${pi},${ai})"><img src="${a.url}" style="width:100%;display:block;pointer-events:none"></div>`;
       }
     }).join("");
   });
 }
 
-function fsSelectAnno(ev,pi,ai){ ev.stopPropagation(); fsSelected={page:pi,idx:ai}; fsRenderAllAnnos(); }
-function fsDelAnno(ev,pi,ai){ ev.stopPropagation(); ev.preventDefault(); fsSnapshot(); fsPages[pi].annos.splice(ai,1); fsSelected=null; fsRenderAllAnnos(); toast(T('done')); }
+/* tapping an existing item (when not already placing) re-opens placement mode to edit it */
+function fsTapAnno(ev,pi,ai){
+  ev.stopPropagation();
+  if(fsPlacing) return;           // ignore taps while placing (drag handles it)
+  if(_fsMoved){ _fsMoved=false; return; } // was a drag, not a tap
+  fsEnterPlacing(pi,ai);
+}
 
-/* drag an annotation to move it */
+/* ---- placement bar actions ---- */
+function fsPlaceSize(val){
+  if(!fsPlacing) return;
+  const a=fsPages[fsPlacing.page].annos[fsPlacing.idx];
+  if(a.type==="text") a.size=+val; else a.wPct=+val;
+  fsRenderAllAnnos();
+}
+function fsPlaceColor(c){
+  if(!fsPlacing) return;
+  const a=fsPages[fsPlacing.page].annos[fsPlacing.idx];
+  a.color=c; fsColor=c;
+  renderApp(); setTimeout(fsRenderAllAnnos,30);
+}
+function fsEditPlacingText(){
+  if(!fsPlacing) return;
+  fsEditText(fsPlacing.page, fsPlacing.idx, false);
+}
+function fsConfirmPlace(){
+  fsPlacing=null; fsSelected=null;
+  renderApp(); setTimeout(fsRenderAllAnnos,40);
+  toast("✓");
+}
+function fsDeletePlacing(){
+  if(!fsPlacing) return;
+  const {page,idx}=fsPlacing;
+  fsPlaces_removeAt(page,idx);
+  fsPlacing=null; fsSelected=null;
+  renderApp(); setTimeout(fsRenderAllAnnos,40);
+  toast(T('done'));
+}
+function fsPlaces_removeAt(pi,ai){ fsPages[pi].annos.splice(ai,1); }
+
+/* drag an item by its whole body (works in placement mode and in normal mode) */
 let fsDrag=null, _fsMoved=false;
 function fsAnnoDown(ev,pi,ai){
   ev.stopPropagation();
-  fsSelected={page:pi,idx:ai};
+  // if not currently placing this item, entering placement isn't forced — allow drag anywhere
   const wrap=document.getElementById("fsPage"+pi);
   const r=wrap.getBoundingClientRect();
   const a=fsPages[pi].annos[ai];
   const t0=ev.touches?ev.touches[0]:ev;
   const startX=(t0.clientX-r.left)/r.width, startY=(t0.clientY-r.top)/r.height;
-  const offX=startX-a.xPct, offY=startY-a.yPct;   // grab offset so it doesn't jump
+  const offX=startX-a.xPct, offY=startY-a.yPct;
   _fsMoved=false;
-  fsSnapshot();
+  if(!fsPlacing) fsSnapshot();   // snapshot for undo when moving a committed item
   fsDrag={pi,ai,r};
-  fsRenderAllAnnos();
   const mv=e=>{
     if(!fsDrag) return;
     const t=e.touches?e.touches[0]:e;
@@ -2308,63 +2384,34 @@ function fsAnnoDown(ev,pi,ai){
   };
   const up=()=>{
     fsDrag=null;
-    if(!_fsMoved){ fsHistory.pop(); } // no move happened → discard the snapshot
+    if(!_fsMoved && !fsPlacing){ if(fsHistory.length) fsHistory.pop(); } // was a tap, discard snapshot
     document.removeEventListener("mousemove",mv); document.removeEventListener("touchmove",mv); document.removeEventListener("mouseup",up); document.removeEventListener("touchend",up);
   };
   document.addEventListener("mousemove",mv); document.addEventListener("touchmove",mv,{passive:false});
   document.addEventListener("mouseup",up); document.addEventListener("touchend",up);
 }
 
-/* drag the corner handle to resize */
-function fsResizeDown(ev,pi,ai){
-  ev.stopPropagation(); ev.preventDefault();
-  const wrap=document.getElementById("fsPage"+pi);
-  const r=wrap.getBoundingClientRect();
-  const a=fsPages[pi].annos[ai];
-  fsSnapshot();
-  const mv=e=>{
-    const t=e.touches?e.touches[0]:e;
-    const curX=(t.clientX-r.left)/r.width;
-    if(a.type==="sign"){
-      a.wPct=Math.max(0.06, Math.min(0.95, curX - a.xPct));
-    } else {
-      // text: font size as a fraction of page width = drag distance from left edge
-      a.size=Math.max(0.015, Math.min(0.14, (curX - a.xPct)));
-    }
-    fsRenderAllAnnos();
-    e.preventDefault();
-  };
-  const up=()=>{ document.removeEventListener("mousemove",mv); document.removeEventListener("touchmove",mv); document.removeEventListener("mouseup",up); document.removeEventListener("touchend",up); };
-  document.addEventListener("mousemove",mv); document.addEventListener("touchmove",mv,{passive:false});
-  document.addEventListener("mouseup",up); document.addEventListener("touchend",up);
-}
-
-/* edit a text annotation via keyboard */
+/* edit a text annotation via keyboard (size & color handled by the placement bar) */
 function fsEditText(pi,ai,isNew){
   const a=fsPages[pi].annos[ai];
   showModal(`<h3>🔤 ${T('enter_text')}</h3>
-    <textarea id="fsTextInput" style="min-height:80px" placeholder="${T('enter_text')}">${esc(a.text)}</textarea>
-    <label class="fld">${T('sig_size')}</label>
-    <input type="range" id="fsTextSize" min="0.02" max="0.1" step="0.004" value="${a.size||0.035}" style="width:100%">
-    <label class="fld">${T('fill_color')}</label>
-    <div class="color-dots" style="flex-wrap:wrap">
-      ${["#1a56db","#000000","#c0392b","#0a7d33","#8a2be2","#d4af37"].map(c=>`<div class="color-dot ${a.color===c?'on':''}" style="background:${c}" onclick="a_setColor('${c}')"></div>`).join("")}
-    </div>
+    <textarea id="fsTextInput" style="min-height:90px;font-size:17px" placeholder="${T('enter_text')}">${esc(a.text)}</textarea>
     <div class="btn-row" style="margin-top:14px">
-      ${isNew?`<button class="btn secondary" onclick="fsDelAnno(event,${pi},${ai});closeModal()">${T('cancel')}</button>`:`<button class="btn danger" onclick="fsDelAnno(event,${pi},${ai});closeModal()">${T('delete')}</button>`}
-      <button class="btn" onclick="fsSaveText(${pi},${ai})">${T('done')}</button>
+      <button class="btn secondary" onclick="fsCancelText(${pi},${ai},${isNew?'true':'false'})">${T('cancel')}</button>
+      <button class="btn" onclick="fsSaveText(${pi},${ai})">${T('done')} ${isRTL()?'←':'→'}</button>
     </div>`);
-  window.a_setColor=(c)=>{ a.color=c; document.querySelectorAll("#modalRoot .color-dot").forEach(d=>d.classList.remove("on")); event.target.classList.add("on"); };
   setTimeout(()=>{ const t=document.getElementById("fsTextInput"); if(t) t.focus(); },80);
+}
+function fsCancelText(pi,ai,isNew){
+  if(isNew){ fsPages[pi].annos.splice(ai,1); if(fsHistory.length) fsHistory.pop(); }
+  closeModal(); fsRenderAllAnnos();
 }
 function fsSaveText(pi,ai){
   const a=fsPages[pi].annos[ai];
   a.text=document.getElementById("fsTextInput").value;
-  a.size=+document.getElementById("fsTextSize").value;
-  if(!a.text.trim()){ fsPages[pi].annos.splice(ai,1); fsSelected=null; closeModal(); fsRenderAllAnnos(); return; }
-  fsSelected={page:pi, idx:ai}; fsTool="select";
-  closeModal(); renderApp(); setTimeout(fsRenderAllAnnos,40);
-  toast(T('fill_placed'));
+  if(!a.text.trim()){ fsPages[pi].annos.splice(ai,1); fsPlacing=null; fsSelected=null; closeModal(); renderApp(); setTimeout(fsRenderAllAnnos,40); return; }
+  closeModal();
+  fsEnterPlacing(pi, ai);   // now position & size it with the bottom bar
 }
 
 /* signature: handwritten OR typed */
@@ -2425,9 +2472,9 @@ async function fsApplySignature(){
   fsSnapshot();
   const wPct=0.3;
   fsPages[t.pi].annos.push({type:"sign", xPct:t.xPct - wPct/2, yPct:t.yPct - wPct*0.18, url, wPct});
-  fsSelected={page:t.pi, idx:fsPages[t.pi].annos.length-1};
-  fsTool="select";
-  closeModal(); renderApp(); setTimeout(fsRenderAllAnnos,40); toast(T('fill_placed'));
+  const idx=fsPages[t.pi].annos.length-1;
+  closeModal();
+  fsEnterPlacing(t.pi, idx);
 }
 
 /* export the filled document to PDF (flattened) */
@@ -2481,11 +2528,12 @@ async function fsShare(){
   }catch(e){ if(e.name!=="AbortError") toast("⚠️ "+e.message); }
 }
 function fsConfirmExit(){
+  if(fsPlacing){ fsConfirmPlace(); return; }   // "back" while placing just confirms the item
   if(fsPages.some(p=>p.annos.length)){
     showModal(`<h3>${T('fill_exit_q')}</h3><p style="color:var(--text-dim)">${T('fill_exit_d')}</p>
       <div class="btn-row"><button class="btn secondary" onclick="closeModal()">${T('cancel')}</button>
-      <button class="btn danger" onclick="fsPages=[];fsSelected=null;closeModal();go('home')">${T('confirm')}</button></div>`);
-  } else { fsPages=[]; go('home'); }
+      <button class="btn danger" onclick="fsPages=[];fsSelected=null;fsPlacing=null;fsHistory=[];closeModal();go('home')">${T('confirm')}</button></div>`);
+  } else { fsPages=[]; fsPlacing=null; go('home'); }
 }
 
 /* ============ AI SETTINGS screen (BYOK) ============ */
