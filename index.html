@@ -161,8 +161,8 @@ textarea{resize:vertical;min-height:120px;line-height:1.6}
 .fs-toolbar{display:flex;gap:8px;overflow-x:auto;padding:10px 0;position:sticky;top:64px;background:var(--bg);z-index:20}
 .fs-page-wrap{position:relative;margin:0 auto 16px;box-shadow:0 2px 12px var(--shadow);display:inline-block;max-width:100%}
 .fs-page-wrap img{width:100%;display:block;border-radius:6px}
-.fs-layer{position:absolute;inset:0}
-.fs-anno{position:absolute;cursor:move;user-select:none;white-space:pre;line-height:1.2;padding:2px 4px;border:1px dashed transparent;transform:translate(-2px,-2px)}
+.fs-layer{position:absolute;inset:0;pointer-events:none}
+.fs-anno{position:absolute;cursor:move;user-select:none;white-space:pre;line-height:1.2;padding:2px 4px;border:1px dashed transparent;transform:translate(-2px,-2px);pointer-events:auto;touch-action:none}
 .fs-anno.sel{border-color:var(--gold);background:rgba(212,175,55,.08)}
 .fs-anno.sig-anno{border:1px dashed transparent}
 .fs-anno .del-anno{position:absolute;top:-12px;inset-inline-end:-12px;width:24px;height:24px;border-radius:50%;background:var(--danger);color:#fff;border:none;font-size:13px;display:none;align-items:center;justify-content:center;cursor:pointer}
@@ -231,7 +231,7 @@ details p,details li{font-size:13px;color:var(--text-dim);line-height:1.6}
 <div id="modalRoot"></div>
 <script>
 /* ============ SkanNest · app logic ============ */
-const VERSION = "1.2.0";
+const VERSION = "1.2.1";
 const STORE_KEY = "skannest_data_v1";
 
 /* ---------- Storage shim (localStorage → memory fallback) ---------- */
@@ -1241,7 +1241,9 @@ function toggleCropEdit(){
     img.src=previewBase.toDataURL("image/jpeg",0.9);
     toggle.classList.add("on"); toggle.textContent="✓ "+T('apply');
     svg.classList.remove("hidden");
-    setTimeout(drawCropOverlay,50);
+    // wait for the raw image to load so clientWidth/Height are correct
+    if(img.complete) setTimeout(buildCropOverlay,60);
+    else img.onload=()=>{ buildCropOverlay(); img.onload=null; };
   } else {
     // "apply" — warp using the current quad, then show filtered
     toggle.classList.remove("on"); toggle.textContent="✂️ "+T('edit_bounds');
@@ -1249,33 +1251,73 @@ function toggleCropEdit(){
     applyCropToPreview();
   }
 }
-function drawCropOverlay(){
+
+/* Build the crop overlay ONCE: draw handles + attach listeners a single time */
+let _cropDragI=-1, _cropListenersOn=false;
+function buildCropOverlay(){
   const svg=document.getElementById("cropSvg"); const img=document.getElementById("previewImg");
-  if(!svg||!img) return;
+  if(!svg||!img||!previewBase) return;
   const dw=img.clientWidth, dh=img.clientHeight;
+  if(!dw||!dh){ setTimeout(buildCropOverlay,60); return; }
   svg.setAttribute("viewBox",`0 0 ${dw} ${dh}`);
   svg.setAttribute("width",dw); svg.setAttribute("height",dh);
-  const sx=dw/previewBase.width, sy=dh/previewBase.height;
-  const pts=previewQuad.map(p=>({x:p.x*sx,y:p.y*sy}));
-  const poly=pts.map(p=>`${p.x},${p.y}`).join(" ");
-  svg.innerHTML=`<polygon class="crop-line" points="${poly}"></polygon>`+
-    pts.map((p,i)=>`<circle class="crop-handle" cx="${p.x}" cy="${p.y}" r="13" data-i="${i}"></circle>`).join("");
-  // drag handlers
-  let dragI=-1;
-  const toImg=(e)=>{ const r=svg.getBoundingClientRect(); const t=e.touches?e.touches[0]:e; return {x:(t.clientX-r.left),y:(t.clientY-r.top)}; };
-  const down=e=>{ const t=e.target; if(t.classList.contains("crop-handle")){ dragI=+t.dataset.i; e.preventDefault(); } };
+  // if the detected quad is degenerate/tiny, start from a sensible inset rectangle
+  ensureSaneQuad();
+  // initial draw (structure created once)
+  svg.innerHTML=`<polygon id="cropPoly" class="crop-line"></polygon>`+
+    [0,1,2,3].map(i=>`<circle class="crop-handle" r="16" data-i="${i}"></circle>`).join("");
+  updateCropPositions();
+  if(_cropListenersOn) return; // attach listeners only once per session
+  _cropListenersOn=true;
+  const toLocal=(e)=>{ const r=svg.getBoundingClientRect(); const t=(e.touches&&e.touches[0])||(e.changedTouches&&e.changedTouches[0])||e; return {x:t.clientX-r.left, y:t.clientY-r.top, rw:r.width, rh:r.height}; };
+  const down=e=>{
+    const t=e.target;
+    if(t.classList && t.classList.contains("crop-handle")){ _cropDragI=+t.dataset.i; e.preventDefault(); e.stopPropagation(); }
+  };
   const move=e=>{
-    if(dragI<0) return;
-    const p=toImg(e);
-    const x=Math.max(0,Math.min(dw,p.x)), y=Math.max(0,Math.min(dh,p.y));
-    previewQuad[dragI]={x:x/sx, y:y/sy};
-    drawCropOverlay();
+    if(_cropDragI<0) return;
+    const p=toLocal(e);
+    const dwN=p.rw||svg.clientWidth, dhN=p.rh||svg.clientHeight;
+    const x=Math.max(0,Math.min(dwN,p.x)), y=Math.max(0,Math.min(dhN,p.y));
+    // map display coords → base-image coords
+    previewQuad[_cropDragI]={ x:x/(dwN/previewBase.width), y:y/(dhN/previewBase.height) };
+    updateCropPositions();          // <-- lightweight: only moves points, NO new listeners
     e.preventDefault();
   };
-  const up=()=>{ dragI=-1; };
-  svg.addEventListener("mousedown",down); svg.addEventListener("mousemove",move); window.addEventListener("mouseup",up);
-  svg.addEventListener("touchstart",down,{passive:false}); svg.addEventListener("touchmove",move,{passive:false}); svg.addEventListener("touchend",up);
+  const up=()=>{ _cropDragI=-1; };
+  svg.addEventListener("mousedown",down); svg.addEventListener("touchstart",down,{passive:false});
+  window.addEventListener("mousemove",move); window.addEventListener("touchmove",move,{passive:false});
+  window.addEventListener("mouseup",up); window.addEventListener("touchend",up);
 }
+
+/* lightweight update — just reposition the polygon + handles */
+function updateCropPositions(){
+  const svg=document.getElementById("cropSvg"); const img=document.getElementById("previewImg");
+  if(!svg||!img||!previewBase) return;
+  const dw=img.clientWidth, dh=img.clientHeight;
+  const sx=dw/previewBase.width, sy=dh/previewBase.height;
+  const pts=previewQuad.map(p=>({x:p.x*sx, y:p.y*sy}));
+  const poly=svg.querySelector("#cropPoly");
+  if(poly) poly.setAttribute("points", pts.map(p=>`${p.x},${p.y}`).join(" "));
+  svg.querySelectorAll(".crop-handle").forEach(c=>{
+    const i=+c.dataset.i; c.setAttribute("cx",pts[i].x); c.setAttribute("cy",pts[i].y);
+  });
+}
+
+/* if detection gave a bad quad, reset to an inset rectangle the user can adjust */
+function ensureSaneQuad(){
+  const w=previewBase.width, h=previewBase.height;
+  let bad=false;
+  if(!previewQuad || previewQuad.length!==4) bad=true;
+  else{
+    const xs=previewQuad.map(p=>p.x), ys=previewQuad.map(p=>p.y);
+    const bw=Math.max(...xs)-Math.min(...xs), bh=Math.max(...ys)-Math.min(...ys);
+    if(bw < w*0.15 || bh < h*0.15) bad=true; // too small → degenerate
+  }
+  if(bad){ const m=0.08; previewQuad=[{x:w*m,y:h*m},{x:w*(1-m),y:h*m},{x:w*(1-m),y:h*(1-m)},{x:w*m,y:h*(1-m)}]; }
+}
+
+function drawCropOverlay(){ buildCropOverlay(); } // back-compat alias
 function applyCropToPreview(){
   // warp the base using the user-set quad, replace previewBase, show filtered
   let warped=previewBase;
@@ -2145,10 +2187,11 @@ async function fsLoadDoc(id){
   renderApp(); setTimeout(fsRenderAllAnnos,60);
 }
 
-function fsSetTool(t){ fsTool=(fsTool===t?"none":t); fsSelected=null; renderApp(); setTimeout(fsRenderAllAnnos,40); }
+function fsSetTool(t){ fsTool=t; fsSelected=null; renderApp(); setTimeout(fsRenderAllAnnos,40); }
 
 /* tap on a page → add text field or signature at that spot */
 function fsPageTap(ev, pi){
+  if(fsTool!=="text" && fsTool!=="sign"){ return; } // no tool active → ignore
   const img=ev.currentTarget;
   const r=img.getBoundingClientRect();
   const xPct=(ev.clientX-r.left)/r.width, yPct=(ev.clientY-r.top)/r.height;
