@@ -149,6 +149,31 @@ textarea{resize:vertical;min-height:120px;line-height:1.6}
 .filter-btn{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:8px 14px;font-size:13px;white-space:nowrap;font-weight:600}
 .filter-btn.active{border-color:var(--gold);color:var(--gold);background:var(--surface)}
 
+/* ---- Preview & boundary editor ---- */
+.preview-stage{position:relative;background:#000;border-radius:var(--radius);overflow:hidden;margin:0 auto;max-height:56vh;display:inline-block;max-width:100%}
+.preview-stage img{width:100%;max-height:56vh;object-fit:contain;display:block}
+#cropSvg{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.crop-handle{fill:var(--gold);stroke:#000;stroke-width:1.5;cursor:grab}
+.crop-line{stroke:var(--gold);stroke-width:2.5;fill:rgba(212,175,55,.14)}
+.preview-wrap{text-align:center}
+
+/* ---- Fill & Sign editor ---- */
+.fs-toolbar{display:flex;gap:8px;overflow-x:auto;padding:10px 0;position:sticky;top:64px;background:var(--bg);z-index:20}
+.fs-page-wrap{position:relative;margin:0 auto 16px;box-shadow:0 2px 12px var(--shadow);display:inline-block;max-width:100%}
+.fs-page-wrap img{width:100%;display:block;border-radius:6px}
+.fs-layer{position:absolute;inset:0}
+.fs-anno{position:absolute;cursor:move;user-select:none;white-space:pre;line-height:1.2;padding:2px 4px;border:1px dashed transparent;transform:translate(-2px,-2px)}
+.fs-anno.sel{border-color:var(--gold);background:rgba(212,175,55,.08)}
+.fs-anno.sig-anno{border:1px dashed transparent}
+.fs-anno .del-anno{position:absolute;top:-12px;inset-inline-end:-12px;width:24px;height:24px;border-radius:50%;background:var(--danger);color:#fff;border:none;font-size:13px;display:none;align-items:center;justify-content:center;cursor:pointer}
+.fs-anno.sel .del-anno{display:flex}
+.color-dots{display:flex;gap:8px}
+.color-dot{width:30px;height:30px;border-radius:50%;border:2px solid var(--border);cursor:pointer}
+.color-dot.on{border-color:var(--text);transform:scale(1.12)}
+.tool-btn{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:10px 14px;font-size:14px;white-space:nowrap;font-weight:600;display:flex;align-items:center;gap:6px}
+.tool-btn.on{border-color:var(--gold);color:var(--gold)}
+.sig-font{font-family:'Brush Script MT','Segoe Script',cursive}
+
 /* ---- QR result ---- */
 .qr-result{background:var(--surface2);border:1px solid var(--gold);border-radius:12px;padding:16px;margin-top:14px;word-break:break-all}
 .qr-result .type{font-size:12px;color:var(--gold);font-weight:700;margin-bottom:6px}
@@ -206,7 +231,7 @@ details p,details li{font-size:13px;color:var(--text-dim);line-height:1.6}
 <div id="modalRoot"></div>
 <script>
 /* ============ SkanNest · app logic ============ */
-const VERSION = "1.1.0";
+const VERSION = "1.2.0";
 const STORE_KEY = "skannest_data_v1";
 
 /* ---------- Storage shim (localStorage → memory fallback) ---------- */
@@ -261,6 +286,15 @@ const LANG = {
     t_qr:"סריקת קוד", t_qr_d:"QR · ברקוד · WiFi",
     t_ai:"הגדרות בינה", t_ai_d:"OCR ותרגום (BYOK)",
     t_about:"אודות", t_about_d:"גרסה, פרטיות, משוב",
+    t_fill:"מלא וחתום", t_fill_d:"העלה חוזה, מלא ידנית וחתום",
+    fill_intro:"העלה מסמך, מלא שדות בכתב יד או הקלדה, וחתום.",
+    fill_upload_hint:"העלה PDF או תמונה של מסמך שקיבלת — למשל חוזה או טופס.",
+    fill_upload:"העלה מסמך", fill_from_docs:"בחר מהמסמכים שלי",
+    fill_how:"איך זה עובד?", fill_step1:"העלה PDF או תמונה", fill_step2:"בחר '🔤 טקסט' והקש על המסמך היכן למלא", fill_step3:"בחר '✍️ חתימה' וחתום בכתב יד או בהקלדה", fill_step4:"ייצא PDF מוכן ושתף",
+    fill_tap_text:"הקש על המסמך כדי להוסיף טקסט", fill_tap_sign:"הקש על המסמך כדי להוסיף חתימה", fill_tap_here:"הקש להקלדה", fill_color:"צבע הטקסט",
+    fill_exit_q:"לצאת בלי לייצא?", fill_exit_d:"השינויים לא יישמרו. ייצא PDF כדי לשמור.",
+    sig_draw:"כתב יד", sig_type:"הקלדה", sig_your_name:"הקלד את שמך",
+    preview_title:"תצוגה מקדימה", edit_bounds:"ערוך גבולות",
     back:"חזרה", settings:"הגדרות", cancel:"ביטול", save:"שמור", close:"סגור",
     delete:"מחק", edit:"עריכה", confirm:"אישור", share:"שתף", done:"סיום",
     save_fail:"⚠️ השמירה נכשלה — בדוק מקום פנוי",
@@ -341,6 +375,15 @@ const LANG = {
     t_qr:"Scan Code", t_qr_d:"QR · Barcode · WiFi",
     t_ai:"AI Settings", t_ai_d:"OCR & translate (BYOK)",
     t_about:"About", t_about_d:"Version, privacy, feedback",
+    t_fill:"Fill & Sign", t_fill_d:"Upload a contract, fill & sign it",
+    fill_intro:"Upload a document, fill fields by hand or keyboard, and sign.",
+    fill_upload_hint:"Upload a PDF or image of a document you received — like a contract or form.",
+    fill_upload:"Upload document", fill_from_docs:"Pick from My Documents",
+    fill_how:"How it works", fill_step1:"Upload a PDF or image", fill_step2:"Pick '🔤 Text' and tap where to fill", fill_step3:"Pick '✍️ Sign' and sign by hand or typing", fill_step4:"Export a finished PDF and share",
+    fill_tap_text:"Tap the document to add text", fill_tap_sign:"Tap the document to add a signature", fill_tap_here:"Tap to type", fill_color:"Text color",
+    fill_exit_q:"Exit without exporting?", fill_exit_d:"Changes won't be saved. Export a PDF to keep them.",
+    sig_draw:"Handwrite", sig_type:"Type", sig_your_name:"Type your name",
+    preview_title:"Preview", edit_bounds:"Edit borders",
     back:"Back", settings:"Settings", cancel:"Cancel", save:"Save", close:"Close",
     delete:"Delete", edit:"Edit", confirm:"Confirm", share:"Share", done:"Done",
     save_fail:"⚠️ Save failed — check free space",
@@ -410,6 +453,15 @@ const LANG = {
     t_qr:"Сканировать код", t_qr_d:"QR · штрихкод · WiFi",
     t_ai:"Настройки ИИ", t_ai_d:"OCR и перевод (BYOK)",
     t_about:"О приложении", t_about_d:"Версия, приватность, отзыв",
+    t_fill:"Заполнить и подписать", t_fill_d:"Загрузите договор, заполните и подпишите",
+    fill_intro:"Загрузите документ, заполните поля от руки или с клавиатуры и подпишите.",
+    fill_upload_hint:"Загрузите PDF или изображение документа — например договор или бланк.",
+    fill_upload:"Загрузить документ", fill_from_docs:"Выбрать из моих документов",
+    fill_how:"Как это работает", fill_step1:"Загрузите PDF или изображение", fill_step2:"Выберите '🔤 Текст' и коснитесь места", fill_step3:"Выберите '✍️ Подпись' — от руки или печатью", fill_step4:"Экспортируйте готовый PDF",
+    fill_tap_text:"Коснитесь документа, чтобы добавить текст", fill_tap_sign:"Коснитесь, чтобы добавить подпись", fill_tap_here:"Нажмите для ввода", fill_color:"Цвет текста",
+    fill_exit_q:"Выйти без экспорта?", fill_exit_d:"Изменения не сохранятся. Экспортируйте PDF.",
+    sig_draw:"От руки", sig_type:"Печать", sig_your_name:"Введите имя",
+    preview_title:"Предпросмотр", edit_bounds:"Изменить границы",
     back:"Назад", settings:"Настройки", cancel:"Отмена", save:"Сохранить", close:"Закрыть",
     delete:"Удалить", edit:"Изменить", confirm:"Подтвердить", share:"Поделиться", done:"Готово",
     save_fail:"⚠️ Ошибка сохранения — проверьте память",
@@ -479,6 +531,15 @@ const LANG = {
     t_qr:"Escanear código", t_qr_d:"QR · código de barras · WiFi",
     t_ai:"Ajustes de IA", t_ai_d:"OCR y traducción (BYOK)",
     t_about:"Acerca de", t_about_d:"Versión, privacidad, comentarios",
+    t_fill:"Rellenar y firmar", t_fill_d:"Sube un contrato, rellénalo y fírmalo",
+    fill_intro:"Sube un documento, rellena campos a mano o con teclado, y firma.",
+    fill_upload_hint:"Sube un PDF o imagen de un documento — como un contrato o formulario.",
+    fill_upload:"Subir documento", fill_from_docs:"Elegir de Mis documentos",
+    fill_how:"Cómo funciona", fill_step1:"Sube un PDF o imagen", fill_step2:"Elige '🔤 Texto' y toca dónde rellenar", fill_step3:"Elige '✍️ Firma' a mano o escribiendo", fill_step4:"Exporta un PDF listo y compártelo",
+    fill_tap_text:"Toca el documento para añadir texto", fill_tap_sign:"Toca para añadir una firma", fill_tap_here:"Toca para escribir", fill_color:"Color del texto",
+    fill_exit_q:"¿Salir sin exportar?", fill_exit_d:"Los cambios no se guardarán. Exporta un PDF.",
+    sig_draw:"A mano", sig_type:"Escribir", sig_your_name:"Escribe tu nombre",
+    preview_title:"Vista previa", edit_bounds:"Editar bordes",
     back:"Atrás", settings:"Ajustes", cancel:"Cancelar", save:"Guardar", close:"Cerrar",
     delete:"Eliminar", edit:"Editar", confirm:"Confirmar", share:"Compartir", done:"Listo",
     save_fail:"⚠️ Error al guardar — revisa el espacio",
@@ -548,6 +609,15 @@ const LANG = {
     t_qr:"مسح رمز", t_qr_d:"QR · باركود · WiFi",
     t_ai:"إعدادات الذكاء", t_ai_d:"OCR وترجمة (BYOK)",
     t_about:"حول", t_about_d:"الإصدار، الخصوصية، ملاحظات",
+    t_fill:"املأ ووقّع", t_fill_d:"ارفع عقداً، املأه ووقّعه",
+    fill_intro:"ارفع مستنداً، املأ الحقول بخط اليد أو الكتابة، ووقّع.",
+    fill_upload_hint:"ارفع PDF أو صورة لمستند استلمته — مثل عقد أو نموذج.",
+    fill_upload:"رفع مستند", fill_from_docs:"اختر من مستنداتي",
+    fill_how:"كيف يعمل", fill_step1:"ارفع PDF أو صورة", fill_step2:"اختر '🔤 نص' وانقر على مكان الملء", fill_step3:"اختر '✍️ توقيع' بخط اليد أو الكتابة", fill_step4:"صدّر PDF جاهزاً وشاركه",
+    fill_tap_text:"انقر على المستند لإضافة نص", fill_tap_sign:"انقر لإضافة توقيع", fill_tap_here:"انقر للكتابة", fill_color:"لون النص",
+    fill_exit_q:"الخروج دون تصدير؟", fill_exit_d:"لن تُحفظ التغييرات. صدّر PDF للحفظ.",
+    sig_draw:"بخط اليد", sig_type:"كتابة", sig_your_name:"اكتب اسمك",
+    preview_title:"معاينة", edit_bounds:"تعديل الحدود",
     back:"رجوع", settings:"الإعدادات", cancel:"إلغاء", save:"حفظ", close:"إغلاق",
     delete:"حذف", edit:"تعديل", confirm:"تأكيد", share:"مشاركة", done:"تم",
     save_fail:"⚠️ فشل الحفظ — تحقق من المساحة",
@@ -676,7 +746,7 @@ function closeModal(){ document.getElementById("modalRoot").innerHTML = ""; }
 
 /* ---------- Screen router ---------- */
 let currentScreen = "home";
-const screens = ["home","scan","docs","qr","ai","about","settings","privacy","docview"];
+const screens = ["home","scan","docs","qr","ai","about","settings","privacy","docview","fillsign"];
 function go(screen, arg){
   currentScreen = screen;
   // stop camera when leaving camera screens
@@ -732,6 +802,10 @@ function renderHome(){
       <button class="tile" onclick="go('docs')">
         <span class="ico">📄</span><span class="lbl">${T('t_docs')}</span>
         <span class="desc">${T('t_docs_d')}</span>
+      </button>
+      <button class="tile" onclick="go('fillsign')">
+        <span class="ico">✍️</span><span class="lbl">${T('t_fill')}</span>
+        <span class="desc">${T('t_fill_d')}</span>
       </button>
       <button class="tile" onclick="go('qr')">
         <span class="ico">🔳</span><span class="lbl">${T('t_qr')}</span>
@@ -1074,7 +1148,8 @@ function warpDocument(sourceCanvas, quad){
   return out;
 }
 
-/* Capture a page from video (or from uploaded image) */
+/* Capture a page from video (or uploaded image) → open PREVIEW with boundary editor */
+let previewBase=null, previewQuad=null, previewFilter="color";
 async function capturePage(source){
   let baseCanvas;
   if(source){ baseCanvas = source; }
@@ -1085,21 +1160,22 @@ async function capturePage(source){
     baseCanvas.width=v.videoWidth; baseCanvas.height=v.videoHeight;
     baseCanvas.getContext("2d").drawImage(v,0,0);
   }
-  // try to detect & warp
-  let processed = baseCanvas;
-  if(cvReady){
-    const small = document.createElement("canvas");
-    const sc = 0.5; small.width=baseCanvas.width*sc; small.height=baseCanvas.height*sc;
-    small.getContext("2d").drawImage(baseCanvas,0,0,small.width,small.height);
-    let quad=null; try{ quad=detectQuad(small); }catch(e){}
-    if(quad){ const full=quad.map(p=>({x:p.x/sc,y:p.y/sc})); processed = warpDocument(baseCanvas, full); }
-  }
-  lastCapturedRaw = processed;
-  const dataUrl = applyFilterToCanvas(processed, currentFilter);
-  scanPages.push(dataUrl);
-  renderPageStrip();
-  renderScanActions();
   navigator.vibrate && navigator.vibrate(40);
+  // detect an initial quad (in full-image coords) — user can adjust it
+  let quad=null;
+  if(cvReady){
+    const small=document.createElement("canvas");
+    const sc=0.5; small.width=baseCanvas.width*sc; small.height=baseCanvas.height*sc;
+    small.getContext("2d").drawImage(baseCanvas,0,0,small.width,small.height);
+    try{ const q=detectQuad(small); if(q) quad=q.map(p=>({x:p.x/sc,y:p.y/sc})); }catch(e){}
+  }
+  if(!quad){
+    // default to full frame with a small inset
+    const w=baseCanvas.width, h=baseCanvas.height, m=0.04;
+    quad=[{x:w*m,y:h*m},{x:w*(1-m),y:h*m},{x:w*(1-m),y:h*(1-m)},{x:w*m,y:h*(1-m)}];
+  }
+  previewBase=baseCanvas; previewQuad=quad; previewFilter=currentFilter;
+  openPreview();
 }
 
 function handleUpload(ev){
@@ -1109,10 +1185,119 @@ function handleUpload(ev){
     const c = document.createElement("canvas");
     c.width=img.naturalWidth; c.height=img.naturalHeight;
     c.getContext("2d").drawImage(img,0,0);
-    loadOpenCV().then(()=>capturePage(c));
+    loadOpenCV().then(()=>capturePage(c)).catch(()=>capturePage(c));
   };
+  img.onerror=()=>toast("⚠️");
   img.src = URL.createObjectURL(f);
   ev.target.value="";
+}
+
+/* ---- PREVIEW + manual boundary editor ---- */
+let cropEditing=false;
+function openPreview(){
+  // show the base image with a draggable 4-corner overlay
+  const previewUrl = previewBase.toDataURL("image/jpeg",0.9);
+  const filters=[["color",T('filter_color')],["gray",T('filter_gray')],["bw",T('filter_bw')],["sharp",T('filter_sharp')]];
+  showModal(`<h3>${T('preview_title')}</h3>
+    <div class="preview-wrap">
+      <div class="preview-stage" id="previewStage">
+        <img id="previewImg" src="${previewUrl}" alt="">
+        <svg id="cropSvg" class="hidden"></svg>
+      </div>
+    </div>
+    <button class="tool-btn ${''}" id="cropToggle" style="margin:12px auto 0;justify-content:center" onclick="toggleCropEdit()">✂️ ${T('edit_bounds')}</button>
+    <div class="filter-row" id="prevFilters">
+      ${filters.map(([id,n])=>`<button class="filter-btn ${previewFilter===id?'active':''}" onclick="setPreviewFilter('${id}')">${n}</button>`).join("")}
+    </div>
+    <div class="btn-row">
+      <button class="btn secondary" onclick="closeModal()">↺ ${T('retake')}</button>
+      <button class="btn" onclick="confirmPreview()">✓ ${T('save')}</button>
+    </div>`);
+  cropEditing=false;
+  setTimeout(fitPreviewStage,60);
+}
+function fitPreviewStage(){
+  const img=document.getElementById("previewImg"); if(!img) return;
+  const stage=document.getElementById("previewStage");
+  stage.style.width=img.clientWidth+"px";
+}
+function setPreviewFilter(f){
+  previewFilter=f;
+  document.querySelectorAll("#prevFilters .filter-btn").forEach(b=>b.classList.remove("active"));
+  event.target.classList.add("active");
+  // live-preview the filter on the shown image (only when not editing bounds)
+  if(!cropEditing){
+    const filtered=applyFilterToCanvas(previewBase, f);
+    document.getElementById("previewImg").src=filtered;
+  }
+}
+function toggleCropEdit(){
+  cropEditing=!cropEditing;
+  const svg=document.getElementById("cropSvg");
+  const toggle=document.getElementById("cropToggle");
+  const img=document.getElementById("previewImg");
+  if(cropEditing){
+    // reset to raw image while editing bounds
+    img.src=previewBase.toDataURL("image/jpeg",0.9);
+    toggle.classList.add("on"); toggle.textContent="✓ "+T('apply');
+    svg.classList.remove("hidden");
+    setTimeout(drawCropOverlay,50);
+  } else {
+    // "apply" — warp using the current quad, then show filtered
+    toggle.classList.remove("on"); toggle.textContent="✂️ "+T('edit_bounds');
+    svg.classList.add("hidden");
+    applyCropToPreview();
+  }
+}
+function drawCropOverlay(){
+  const svg=document.getElementById("cropSvg"); const img=document.getElementById("previewImg");
+  if(!svg||!img) return;
+  const dw=img.clientWidth, dh=img.clientHeight;
+  svg.setAttribute("viewBox",`0 0 ${dw} ${dh}`);
+  svg.setAttribute("width",dw); svg.setAttribute("height",dh);
+  const sx=dw/previewBase.width, sy=dh/previewBase.height;
+  const pts=previewQuad.map(p=>({x:p.x*sx,y:p.y*sy}));
+  const poly=pts.map(p=>`${p.x},${p.y}`).join(" ");
+  svg.innerHTML=`<polygon class="crop-line" points="${poly}"></polygon>`+
+    pts.map((p,i)=>`<circle class="crop-handle" cx="${p.x}" cy="${p.y}" r="13" data-i="${i}"></circle>`).join("");
+  // drag handlers
+  let dragI=-1;
+  const toImg=(e)=>{ const r=svg.getBoundingClientRect(); const t=e.touches?e.touches[0]:e; return {x:(t.clientX-r.left),y:(t.clientY-r.top)}; };
+  const down=e=>{ const t=e.target; if(t.classList.contains("crop-handle")){ dragI=+t.dataset.i; e.preventDefault(); } };
+  const move=e=>{
+    if(dragI<0) return;
+    const p=toImg(e);
+    const x=Math.max(0,Math.min(dw,p.x)), y=Math.max(0,Math.min(dh,p.y));
+    previewQuad[dragI]={x:x/sx, y:y/sy};
+    drawCropOverlay();
+    e.preventDefault();
+  };
+  const up=()=>{ dragI=-1; };
+  svg.addEventListener("mousedown",down); svg.addEventListener("mousemove",move); window.addEventListener("mouseup",up);
+  svg.addEventListener("touchstart",down,{passive:false}); svg.addEventListener("touchmove",move,{passive:false}); svg.addEventListener("touchend",up);
+}
+function applyCropToPreview(){
+  // warp the base using the user-set quad, replace previewBase, show filtered
+  let warped=previewBase;
+  if(cvReady){ try{ warped=warpDocument(previewBase, orderCorners(previewQuad.slice())); }catch(e){} }
+  previewBase=warped;
+  // reset quad to full (already cropped)
+  const w=previewBase.width, h=previewBase.height;
+  previewQuad=[{x:0,y:0},{x:w,y:0},{x:w,y:h},{x:0,y:h}];
+  const filtered=applyFilterToCanvas(previewBase, previewFilter);
+  document.getElementById("previewImg").src=filtered;
+  setTimeout(fitPreviewStage,40);
+}
+function confirmPreview(){
+  // if user is mid-edit, apply crop first
+  if(cropEditing){ applyCropToPreview(); cropEditing=false; }
+  const finalUrl=applyFilterToCanvas(previewBase, previewFilter);
+  lastCapturedRaw=previewBase;
+  scanPages.push(finalUrl);
+  previewBase=null; previewQuad=null;
+  closeModal();
+  renderPageStrip(); renderScanActions();
+  toast(T('saved_ok'));
 }
 
 /* Image filters */
@@ -1846,6 +2031,325 @@ function onQRFound(value, format){
 }
 
 
+/* ============ FILL & SIGN module ============ */
+let fsPages=[];        // array of {url, w, h, annos:[]}
+let fsTool="text";     // text | sign | none
+let fsColor="#1a56db"; // default ink blue
+let fsSelected=null;   // {page, idx}
+let fsSigDataUrl=null;  // reusable signature (handwritten or typed)
+
+function loadPdfJs(){
+  return loadScriptWithFallback([
+    "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js",
+    "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"
+  ], ()=>!!(window.pdfjsLib), "pdfjsScript").then(()=>{
+    if(window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+    return true;
+  });
+}
+
+function renderFillSign(){
+  if(!fsPages.length){
+    return `${topBar()}
+    <div class="screen active">
+      <button class="back-btn" onclick="go('home')">${isRTL()?'→':'←'} ${T('back')}</button>
+      <h2 class="screen-title">✍️ ${T('t_fill')}</h2>
+      <p class="screen-sub">${T('fill_intro')}</p>
+      <div class="card" style="text-align:center;border:2px dashed var(--gold)">
+        <div style="font-size:46px">📄</div>
+        <p style="color:var(--text-dim);font-size:14px;margin:8px 0 16px">${T('fill_upload_hint')}</p>
+        <button class="btn" onclick="document.getElementById('fsFile').click()">⬆️ ${T('fill_upload')}</button>
+        <input type="file" id="fsFile" accept="application/pdf,image/*" class="hidden" onchange="fsHandleUpload(event)">
+        <button class="btn secondary" style="margin-top:10px" onclick="fsFromDoc()">📄 ${T('fill_from_docs')}</button>
+      </div>
+      <div class="card">
+        <h3>${T('fill_how')}</h3>
+        <p style="font-size:13.5px;color:var(--text-dim);line-height:1.8">
+          1. ${T('fill_step1')}<br>2. ${T('fill_step2')}<br>3. ${T('fill_step3')}<br>4. ${T('fill_step4')}
+        </p>
+      </div>
+    </div>`;
+  }
+  // editor view
+  const colors=["#1a56db","#000000","#c0392b","#0a7d33","#8a2be2","#d4af37"];
+  return `${topBar()}
+  <div class="screen active">
+    <button class="back-btn" onclick="fsConfirmExit()">${isRTL()?'→':'←'} ${T('back')}</button>
+    <div class="fs-toolbar">
+      <button class="tool-btn ${fsTool==='text'?'on':''}" onclick="fsSetTool('text')">🔤 ${T('enter_text')}</button>
+      <button class="tool-btn ${fsTool==='sign'?'on':''}" onclick="fsSetTool('sign')">✍️ ${T('sign')}</button>
+      <div class="color-dots" style="align-items:center;padding:0 4px">
+        ${colors.map(c=>`<div class="color-dot ${fsColor===c?'on':''}" style="background:${c}" onclick="fsColor='${c}';renderApp()"></div>`).join("")}
+      </div>
+    </div>
+    <p class="screen-sub" style="margin:4px 0 12px">${fsTool==='text'?T('fill_tap_text'):fsTool==='sign'?T('fill_tap_sign'):''}</p>
+    <div id="fsPages">
+      ${fsPages.map((pg,pi)=>`
+        <div class="fs-page-wrap" id="fsPage${pi}" style="width:100%">
+          <img src="${pg.url}" onclick="fsPageTap(event,${pi})" alt="">
+          <div class="fs-layer" id="fsLayer${pi}"></div>
+        </div>`).join("")}
+    </div>
+    <div class="btn-row">
+      <button class="btn secondary" onclick="document.getElementById('fsFile2').click()">➕ ${T('add_page')}</button>
+      <input type="file" id="fsFile2" accept="application/pdf,image/*" class="hidden" onchange="fsHandleUpload(event)">
+      <button class="btn" onclick="fsExport()">⬇️ ${T('export_pdf')}</button>
+    </div>
+    <button class="btn secondary" style="margin-top:10px" onclick="fsShare()">📤 ${T('share')}</button>
+  </div>`;
+}
+
+async function fsHandleUpload(ev){
+  const f=ev.target.files[0]; if(!f) return;
+  ev.target.value="";
+  toast(T('processing'));
+  try{
+    if(f.type==="application/pdf"){
+      await loadPdfJs();
+      const buf=await f.arrayBuffer();
+      const pdf=await window.pdfjsLib.getDocument({data:buf}).promise;
+      for(let n=1;n<=pdf.numPages;n++){
+        const page=await pdf.getPage(n);
+        const viewport=page.getViewport({scale:2});
+        const c=document.createElement("canvas"); c.width=viewport.width; c.height=viewport.height;
+        await page.render({canvasContext:c.getContext("2d"), viewport}).promise;
+        fsPages.push({url:c.toDataURL("image/jpeg",0.92), w:c.width, h:c.height, annos:[]});
+      }
+    } else {
+      const img=await loadImg(URL.createObjectURL(f));
+      const c=document.createElement("canvas"); c.width=img.naturalWidth; c.height=img.naturalHeight;
+      c.getContext("2d").drawImage(img,0,0);
+      fsPages.push({url:c.toDataURL("image/jpeg",0.92), w:c.width, h:c.height, annos:[]});
+    }
+    renderApp();
+    setTimeout(fsRenderAllAnnos,60);
+  }catch(e){ toast("⚠️ "+e.message); }
+}
+
+function fsFromDoc(){
+  if(!state.docs.length){ toast(T('no_docs')); return; }
+  showModal(`<h3>📄 ${T('fill_from_docs')}</h3>
+    <div style="max-height:56vh;overflow:auto">
+      ${state.docs.map(d=>`<div class="doc-item" onclick="fsLoadDoc('${d.id}')">
+        <img class="doc-thumb" src="${d.pages[0]}"><div class="doc-meta"><div class="t">${esc(d.name)}</div><div class="s">${d.pages.length} ${T('pages')}</div></div></div>`).join("")}
+    </div>
+    <button class="btn secondary" style="margin-top:10px" onclick="closeModal()">${T('cancel')}</button>`);
+}
+async function fsLoadDoc(id){
+  const d=getDoc(id); if(!d) return;
+  closeModal(); toast(T('processing'));
+  for(const p of d.pages){
+    const img=await loadImg(p);
+    fsPages.push({url:p, w:img.naturalWidth, h:img.naturalHeight, annos:[]});
+  }
+  renderApp(); setTimeout(fsRenderAllAnnos,60);
+}
+
+function fsSetTool(t){ fsTool=(fsTool===t?"none":t); fsSelected=null; renderApp(); setTimeout(fsRenderAllAnnos,40); }
+
+/* tap on a page → add text field or signature at that spot */
+function fsPageTap(ev, pi){
+  const img=ev.currentTarget;
+  const r=img.getBoundingClientRect();
+  const xPct=(ev.clientX-r.left)/r.width, yPct=(ev.clientY-r.top)/r.height;
+  if(fsTool==="text"){
+    const anno={type:"text", xPct, yPct, text:"", color:fsColor, size:3.2};
+    fsPages[pi].annos.push(anno);
+    fsRenderAllAnnos();
+    fsEditText(pi, fsPages[pi].annos.length-1, true);
+  } else if(fsTool==="sign"){
+    if(!fsSigDataUrl){ openFsSignature(pi, xPct, yPct); }
+    else { fsPages[pi].annos.push({type:"sign", xPct, yPct, url:fsSigDataUrl, wPct:0.28}); fsRenderAllAnnos(); }
+  }
+}
+
+function fsRenderAllAnnos(){
+  fsPages.forEach((pg,pi)=>{
+    const layer=document.getElementById("fsLayer"+pi); if(!layer) return;
+    layer.innerHTML=pg.annos.map((a,ai)=>{
+      const sel = fsSelected && fsSelected.page===pi && fsSelected.idx===ai;
+      if(a.type==="text"){
+        return `<div class="fs-anno ${sel?'sel':''}" style="left:${a.xPct*100}%;top:${a.yPct*100}%;color:${a.color};font-size:${a.size}vw"
+          onmousedown="fsAnnoDown(event,${pi},${ai})" ontouchstart="fsAnnoDown(event,${pi},${ai})"
+          ondblclick="fsEditText(${pi},${ai})" onclick="fsSelectAnno(event,${pi},${ai})">${esc(a.text||T('fill_tap_here'))}<button class="del-anno" onclick="fsDelAnno(event,${pi},${ai})">✕</button></div>`;
+      } else {
+        return `<div class="fs-anno sig-anno ${sel?'sel':''}" style="left:${a.xPct*100}%;top:${a.yPct*100}%;width:${a.wPct*100}%"
+          onmousedown="fsAnnoDown(event,${pi},${ai})" ontouchstart="fsAnnoDown(event,${pi},${ai})"
+          onclick="fsSelectAnno(event,${pi},${ai})"><img src="${a.url}" style="width:100%;display:block;pointer-events:none"><button class="del-anno" onclick="fsDelAnno(event,${pi},${ai})">✕</button></div>`;
+      }
+    }).join("");
+  });
+}
+
+function fsSelectAnno(ev,pi,ai){ ev.stopPropagation(); fsSelected={page:pi,idx:ai}; fsRenderAllAnnos(); }
+function fsDelAnno(ev,pi,ai){ ev.stopPropagation(); fsPages[pi].annos.splice(ai,1); fsSelected=null; fsRenderAllAnnos(); }
+
+/* drag an annotation */
+let fsDrag=null;
+function fsAnnoDown(ev,pi,ai){
+  ev.stopPropagation();
+  fsSelected={page:pi,idx:ai};
+  const wrap=document.getElementById("fsPage"+pi);
+  const r=wrap.getBoundingClientRect();
+  fsDrag={pi,ai,r};
+  fsRenderAllAnnos();
+  const mv=e=>{
+    if(!fsDrag) return;
+    const t=e.touches?e.touches[0]:e;
+    const a=fsPages[pi].annos[ai];
+    a.xPct=Math.max(0,Math.min(1,(t.clientX-r.left)/r.width));
+    a.yPct=Math.max(0,Math.min(1,(t.clientY-r.top)/r.height));
+    fsRenderAllAnnos();
+    e.preventDefault();
+  };
+  const up=()=>{ fsDrag=null; document.removeEventListener("mousemove",mv); document.removeEventListener("touchmove",mv); document.removeEventListener("mouseup",up); document.removeEventListener("touchend",up); };
+  document.addEventListener("mousemove",mv); document.addEventListener("touchmove",mv,{passive:false});
+  document.addEventListener("mouseup",up); document.addEventListener("touchend",up);
+}
+
+/* edit a text annotation via keyboard */
+function fsEditText(pi,ai,isNew){
+  const a=fsPages[pi].annos[ai];
+  showModal(`<h3>🔤 ${T('enter_text')}</h3>
+    <textarea id="fsTextInput" style="min-height:80px" placeholder="${T('enter_text')}">${esc(a.text)}</textarea>
+    <label class="fld">${T('sig_size')}</label>
+    <input type="range" id="fsTextSize" min="2" max="7" step="0.2" value="${a.size}" style="width:100%">
+    <label class="fld">${T('fill_color')}</label>
+    <div class="color-dots" style="flex-wrap:wrap">
+      ${["#1a56db","#000000","#c0392b","#0a7d33","#8a2be2","#d4af37"].map(c=>`<div class="color-dot ${a.color===c?'on':''}" style="background:${c}" onclick="a_setColor('${c}')"></div>`).join("")}
+    </div>
+    <div class="btn-row" style="margin-top:14px">
+      ${isNew?`<button class="btn secondary" onclick="fsDelAnno(event,${pi},${ai});closeModal()">${T('cancel')}</button>`:`<button class="btn danger" onclick="fsDelAnno(event,${pi},${ai});closeModal()">${T('delete')}</button>`}
+      <button class="btn" onclick="fsSaveText(${pi},${ai})">${T('done')}</button>
+    </div>`);
+  window.a_setColor=(c)=>{ a.color=c; document.querySelectorAll("#modalRoot .color-dot").forEach(d=>d.classList.remove("on")); event.target.classList.add("on"); };
+  setTimeout(()=>{ const t=document.getElementById("fsTextInput"); if(t) t.focus(); },80);
+}
+function fsSaveText(pi,ai){
+  const a=fsPages[pi].annos[ai];
+  a.text=document.getElementById("fsTextInput").value;
+  a.size=+document.getElementById("fsTextSize").value;
+  if(!a.text.trim()){ fsPages[pi].annos.splice(ai,1); }
+  fsSelected=null; closeModal(); fsRenderAllAnnos();
+}
+
+/* signature: handwritten OR typed */
+let _fsSignTarget=null;
+function openFsSignature(pi,xPct,yPct){
+  _fsSignTarget={pi,xPct,yPct};
+  showModal(`<h3>✍️ ${T('add_signature')}</h3>
+    <div class="seg" style="margin-bottom:10px">
+      <button class="on" id="segDraw" onclick="fsSigMode('draw')">✍️ ${T('sig_draw')}</button>
+      <button id="segType" onclick="fsSigMode('type')">⌨️ ${T('sig_type')}</button>
+    </div>
+    <div id="fsSigDraw">
+      <canvas id="sigPad" width="380" height="150"></canvas>
+    </div>
+    <div id="fsSigType" class="hidden">
+      <input type="text" id="fsSigText" placeholder="${T('sig_your_name')}" oninput="fsSigPreview()" style="font-size:20px">
+      <div id="fsSigPreview" class="sig-font" style="font-size:34px;text-align:center;padding:14px;color:${fsColor}"></div>
+    </div>
+    <div class="btn-row" style="margin-top:10px">
+      <button class="btn secondary" onclick="clearSig()">${T('clear_sig')}</button>
+      <button class="btn" onclick="fsApplySignature()">${T('apply')}</button>
+    </div>`);
+  setTimeout(()=>initSigPad(),60);
+}
+let _fsSigMode="draw";
+function fsSigMode(m){
+  _fsSigMode=m;
+  document.getElementById("segDraw").classList.toggle("on",m==="draw");
+  document.getElementById("segType").classList.toggle("on",m==="type");
+  document.getElementById("fsSigDraw").classList.toggle("hidden",m!=="draw");
+  document.getElementById("fsSigType").classList.toggle("hidden",m!=="type");
+  if(m==="draw") setTimeout(initSigPad,40);
+}
+function fsSigPreview(){
+  const v=document.getElementById("fsSigText").value;
+  document.getElementById("fsSigPreview").textContent=v;
+}
+async function fsApplySignature(){
+  let url=null;
+  if(_fsSigMode==="draw"){
+    const sig=document.getElementById("sigPad");
+    const blank=document.createElement("canvas"); blank.width=sig.width; blank.height=sig.height;
+    if(sig.toDataURL()===blank.toDataURL()){ toast(T('sig_empty')); return; }
+    url=sig.toDataURL("image/png");
+  } else {
+    const txt=document.getElementById("fsSigText").value.trim();
+    if(!txt){ toast(T('sig_empty')); return; }
+    // render typed signature to transparent PNG
+    const c=document.createElement("canvas"); c.width=600; c.height=200;
+    const ctx=c.getContext("2d");
+    ctx.font="72px 'Brush Script MT','Segoe Script',cursive";
+    ctx.fillStyle=fsColor; ctx.textBaseline="middle"; ctx.textAlign="center";
+    ctx.fillText(txt, c.width/2, c.height/2);
+    url=c.toDataURL("image/png");
+  }
+  fsSigDataUrl=url;
+  const t=_fsSignTarget;
+  fsPages[t.pi].annos.push({type:"sign", xPct:t.xPct, yPct:t.yPct, url, wPct:0.3});
+  closeModal(); fsRenderAllAnnos(); toast(T('done'));
+}
+
+/* export the filled document to PDF (flattened) */
+async function fsRenderPageToCanvas(pg){
+  const img=await loadImg(pg.url);
+  const c=document.createElement("canvas"); c.width=img.naturalWidth; c.height=img.naturalHeight;
+  const ctx=c.getContext("2d"); ctx.drawImage(img,0,0);
+  for(const a of pg.annos){
+    if(a.type==="text"){
+      // size stored in vw → convert: vw is % of page width roughly; map size(2..7)vw to px
+      const px=(a.size/100)*c.width*2.4;
+      ctx.font=`${px}px -apple-system,Arial,sans-serif`;
+      ctx.fillStyle=a.color; ctx.textBaseline="top";
+      const lines=(a.text||"").split("\n");
+      lines.forEach((ln,li)=>ctx.fillText(ln, a.xPct*c.width, a.yPct*c.height + li*px*1.2));
+    } else {
+      const sig=await loadImg(a.url);
+      const w=a.wPct*c.width, h=w*(sig.naturalHeight/sig.naturalWidth);
+      ctx.drawImage(sig, a.xPct*c.width, a.yPct*c.height, w, h);
+    }
+  }
+  return c;
+}
+async function fsBuildPDF(){
+  await loadJsPDF();
+  const { jsPDF } = window.jspdf;
+  const pdf=new jsPDF({unit:"pt",format:"a4"});
+  const pw=pdf.internal.pageSize.getWidth(), ph=pdf.internal.pageSize.getHeight();
+  for(let i=0;i<fsPages.length;i++){
+    if(i>0) pdf.addPage();
+    const c=await fsRenderPageToCanvas(fsPages[i]);
+    const ratio=Math.min(pw/c.width, ph/c.height);
+    const w=c.width*ratio, h=c.height*ratio;
+    pdf.addImage(c.toDataURL("image/jpeg",0.92),"JPEG",(pw-w)/2,(ph-h)/2,w,h);
+  }
+  return pdf;
+}
+async function fsExport(){
+  toast(T('processing'));
+  try{ const pdf=await fsBuildPDF(); pdf.save("SkanNest_filled_"+Date.now()+".pdf"); toast(T('done')); }
+  catch(e){ toast("⚠️ "+e.message); }
+}
+async function fsShare(){
+  toast(T('processing'));
+  try{
+    const pdf=await fsBuildPDF();
+    const blob=pdf.output("blob");
+    const file=new File([blob],"SkanNest_filled.pdf",{type:"application/pdf"});
+    if(navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file],title:"SkanNest"}); }
+    else { const pdf2=await fsBuildPDF(); pdf2.save("SkanNest_filled.pdf"); }
+  }catch(e){ if(e.name!=="AbortError") toast("⚠️ "+e.message); }
+}
+function fsConfirmExit(){
+  if(fsPages.some(p=>p.annos.length)){
+    showModal(`<h3>${T('fill_exit_q')}</h3><p style="color:var(--text-dim)">${T('fill_exit_d')}</p>
+      <div class="btn-row"><button class="btn secondary" onclick="closeModal()">${T('cancel')}</button>
+      <button class="btn danger" onclick="fsPages=[];fsSelected=null;closeModal();go('home')">${T('confirm')}</button></div>`);
+  } else { fsPages=[]; go('home'); }
+}
+
 /* ============ AI SETTINGS screen (BYOK) ============ */
 const PROVIDERS = {
   tesseract:{ name:"p_tesseract", tag:"local", needsKey:false },
@@ -2041,10 +2545,12 @@ function renderApp(arg){
     case "about": html=renderAbout(); break;
     case "settings": html=renderSettings(); break;
     case "privacy": html=renderPrivacy(); break;
+    case "fillsign": html=renderFillSign(); break;
     default: html=renderHome();
   }
   app.innerHTML = html;
   if(currentScreen==="scan"){ renderPageStrip(); renderScanActions(); }
+  if(currentScreen==="fillsign" && fsPages.length){ setTimeout(fsRenderAllAnnos,50); }
 }
 let _lastDocId=null;
 
