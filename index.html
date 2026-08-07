@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob: file:; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://unpkg.com https://docs.opencv.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; worker-src 'self' blob: https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://unpkg.com; connect-src 'self' data: blob: https://generativelanguage.googleapis.com https://api.openai.com https://api.anthropic.com https://world.openfoodfacts.org https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://unpkg.com https://docs.opencv.org https://tessdata.projectnaptha.com; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="theme-color" content="#0a0a0a">
 <title>SkanNest — סורק מסמכים חכם</title>
 <link rel="manifest" href="manifest.json">
@@ -111,6 +113,11 @@ button{font-family:inherit; cursor:pointer}
   padding:12px;margin-bottom:12px;display:flex;gap:12px;align-items:center;transition:.15s;
 }
 .doc-item:active{background:var(--surface2)}
+.doc-item.selected{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+.doc-check{width:22px;height:22px;flex:0 0 22px;accent-color:var(--gold)}
+.doc-tabs{display:flex;gap:7px;overflow:auto;padding:2px 0 10px;margin-bottom:8px}.doc-tabs button{white-space:nowrap;background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:9px 12px;border-radius:20px;font-weight:700}.doc-tabs button.on{border-color:var(--gold);color:var(--gold)}
+.library-actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 12px}.library-actions .btn{width:auto;padding:10px 13px;font-size:13px;flex:1}
+.bulkbar{position:sticky;bottom:12px;z-index:20;background:var(--surface);border:1px solid var(--gold);border-radius:14px;padding:10px;box-shadow:0 5px 22px var(--shadow);margin-top:12px}
 .doc-thumb{width:56px;height:72px;border-radius:8px;object-fit:cover;background:var(--surface2);border:1px solid var(--border);flex-shrink:0}
 .doc-meta{flex:1;min-width:0}
 .doc-meta .t{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -238,20 +245,346 @@ details p,details li{font-size:13px;color:var(--text-dim);line-height:1.6}
 <div id="modalRoot"></div>
 <script>
 /* ============ SkanNest · app logic ============ */
-const VERSION = "1.4.0";
+const VERSION = "1.9.0";
 const STORE_KEY = "skannest_data_v1";
 
-/* ---------- Storage shim (localStorage → memory fallback) ---------- */
+/* ---------- Local-first storage: IndexedDB with safe localStorage migration/fallback ---------- */
 const Store = (()=>{
+  const DB_NAME = "SkanNestDB";
+  const DB_VERSION = 3;
+  const STORE_NAME = "kv";
+  const MEDIA_STORE = "media";
+  const SECRET_STORE = "secrets";
+  let db = null;
   let mem = {};
-  let ok = true;
-  try{ const k="__t"; localStorage.setItem(k,"1"); localStorage.removeItem(k); }catch(e){ ok=false; }
+  let useIDB = false;
+  let localOK = true;
+
+  try{
+    const k="__skannest_storage_test__";
+    localStorage.setItem(k,"1");
+    localStorage.removeItem(k);
+  }catch(e){ localOK=false; }
+
+  function openDB(){
+    if(!('indexedDB' in window)) return Promise.reject(new Error("IndexedDB unavailable"));
+    return new Promise((resolve,reject)=>{
+      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = ()=>{
+        const d=req.result;
+        if(!d.objectStoreNames.contains(STORE_NAME)) d.createObjectStore(STORE_NAME);
+        if(!d.objectStoreNames.contains(MEDIA_STORE)) d.createObjectStore(MEDIA_STORE);
+        if(!d.objectStoreNames.contains(SECRET_STORE)) d.createObjectStore(SECRET_STORE);
+      };
+      req.onsuccess=()=>{ db=req.result; useIDB=true; resolve(db); };
+      req.onerror=()=>reject(req.error||new Error("IndexedDB open failed"));
+      req.onblocked=()=>reject(new Error("IndexedDB open blocked"));
+    });
+  }
+
+  function idbGet(k){
+    return new Promise((resolve,reject)=>{
+      if(!db) return reject(new Error("DB not ready"));
+      const tx=db.transaction(STORE_NAME,"readonly");
+      const req=tx.objectStore(STORE_NAME).get(k);
+      req.onsuccess=()=>resolve(req.result ?? null);
+      req.onerror=()=>reject(req.error||new Error("IndexedDB read failed"));
+    });
+  }
+  function idbSet(k,v){
+    return new Promise((resolve,reject)=>{
+      if(!db) return reject(new Error("DB not ready"));
+      const tx=db.transaction(STORE_NAME,"readwrite");
+      tx.objectStore(STORE_NAME).put(v,k);
+      tx.oncomplete=()=>resolve(true);
+      tx.onerror=()=>reject(tx.error||new Error("IndexedDB write failed"));
+      tx.onabort=()=>reject(tx.error||new Error("IndexedDB write aborted"));
+    });
+  }
+  function idbDel(k){
+    return new Promise((resolve,reject)=>{
+      if(!db) return reject(new Error("DB not ready"));
+      const tx=db.transaction(STORE_NAME,"readwrite");
+      tx.objectStore(STORE_NAME).delete(k);
+      tx.oncomplete=()=>resolve(true);
+      tx.onerror=()=>reject(tx.error||new Error("IndexedDB delete failed"));
+    });
+  }
+
+  function mediaPut(id,blob){
+    return new Promise((resolve,reject)=>{
+      if(!db) return reject(new Error("DB not ready"));
+      const tx=db.transaction(MEDIA_STORE,"readwrite");
+      tx.objectStore(MEDIA_STORE).put(blob,id);
+      tx.oncomplete=()=>resolve(true);
+      tx.onerror=()=>reject(tx.error||new Error("IndexedDB media write failed"));
+      tx.onabort=()=>reject(tx.error||new Error("IndexedDB media write aborted"));
+    });
+  }
+  function mediaGet(id){
+    return new Promise((resolve,reject)=>{
+      if(!db) return reject(new Error("DB not ready"));
+      const tx=db.transaction(MEDIA_STORE,"readonly");
+      const req=tx.objectStore(MEDIA_STORE).get(id);
+      req.onsuccess=()=>resolve(req.result ?? null);
+      req.onerror=()=>reject(req.error||new Error("IndexedDB media read failed"));
+    });
+  }
+  function mediaDel(id){
+    return new Promise((resolve,reject)=>{
+      if(!db) return reject(new Error("DB not ready"));
+      const tx=db.transaction(MEDIA_STORE,"readwrite");
+      tx.objectStore(MEDIA_STORE).delete(id);
+      tx.oncomplete=()=>resolve(true);
+      tx.onerror=()=>reject(tx.error||new Error("IndexedDB media delete failed"));
+    });
+  }
+  function mediaKeys(){
+    return new Promise((resolve,reject)=>{
+      if(!db) return reject(new Error("DB not ready"));
+      const tx=db.transaction(MEDIA_STORE,"readonly");
+      const req=tx.objectStore(MEDIA_STORE).getAllKeys();
+      req.onsuccess=()=>resolve(req.result||[]);
+      req.onerror=()=>reject(req.error||new Error("IndexedDB media keys failed"));
+    });
+  }
+  function mediaClear(){
+    return new Promise((resolve,reject)=>{
+      if(!db) return reject(new Error("DB not ready"));
+      const tx=db.transaction(MEDIA_STORE,"readwrite");
+      tx.objectStore(MEDIA_STORE).clear();
+      tx.oncomplete=()=>resolve(true);
+      tx.onerror=()=>reject(tx.error||new Error("IndexedDB media clear failed"));
+    });
+  }
+
+  function secretGet(k){
+    return new Promise((resolve,reject)=>{
+      if(!db) return reject(new Error("DB not ready"));
+      const tx=db.transaction(SECRET_STORE,"readonly");
+      const req=tx.objectStore(SECRET_STORE).get(k);
+      req.onsuccess=()=>resolve(req.result ?? null);
+      req.onerror=()=>reject(req.error||new Error("IndexedDB secret read failed"));
+    });
+  }
+  function secretSet(k,v){
+    return new Promise((resolve,reject)=>{
+      if(!db) return reject(new Error("DB not ready"));
+      const tx=db.transaction(SECRET_STORE,"readwrite");
+      tx.objectStore(SECRET_STORE).put(v,k);
+      tx.oncomplete=()=>resolve(true);
+      tx.onerror=()=>reject(tx.error||new Error("IndexedDB secret write failed"));
+      tx.onabort=()=>reject(tx.error||new Error("IndexedDB secret write aborted"));
+    });
+  }
+  function secretDel(k){
+    return new Promise((resolve,reject)=>{
+      if(!db) return reject(new Error("DB not ready"));
+      const tx=db.transaction(SECRET_STORE,"readwrite");
+      tx.objectStore(SECRET_STORE).delete(k);
+      tx.oncomplete=()=>resolve(true);
+      tx.onerror=()=>reject(tx.error||new Error("IndexedDB secret delete failed"));
+    });
+  }
+  function secretClear(){
+    return new Promise((resolve,reject)=>{
+      if(!db) return reject(new Error("DB not ready"));
+      const tx=db.transaction(SECRET_STORE,"readwrite");
+      tx.objectStore(SECRET_STORE).clear();
+      tx.oncomplete=()=>resolve(true);
+      tx.onerror=()=>reject(tx.error||new Error("IndexedDB secret clear failed"));
+    });
+  }
+
+  const ready = (async()=>{
+    try{
+      await openDB();
+      const existing = await idbGet(STORE_KEY);
+      if(existing != null){
+        mem[STORE_KEY]=existing;
+      }else if(localOK){
+        const legacy = localStorage.getItem(STORE_KEY);
+        if(legacy != null){
+          // Migrate only after the IndexedDB write succeeds.
+          await idbSet(STORE_KEY, legacy);
+          mem[STORE_KEY]=legacy;
+          try{ localStorage.removeItem(STORE_KEY); }catch(e){}
+        }
+      }
+    }catch(e){
+      useIDB=false;
+      console.warn("IndexedDB unavailable; using localStorage fallback",e);
+      if(localOK){
+        try{ const legacy=localStorage.getItem(STORE_KEY); if(legacy!=null) mem[STORE_KEY]=legacy; }catch(err){}
+      }
+    }
+    return true;
+  })();
+
   return {
-    get(k){ try{ return ok?localStorage.getItem(k):mem[k]; }catch(e){ return mem[k]; } },
-    set(k,v){ try{ ok?localStorage.setItem(k,v):(mem[k]=v); return true; }catch(e){ mem[k]=v; toast(T('save_fail')); return false; } },
-    del(k){ try{ ok?localStorage.removeItem(k):(delete mem[k]); }catch(e){ delete mem[k]; } }
+    ready,
+    get(k){
+      if(Object.prototype.hasOwnProperty.call(mem,k)) return mem[k];
+      if(localOK){ try{ return localStorage.getItem(k); }catch(e){} }
+      return null;
+    },
+    set(k,v){
+      mem[k]=v;
+      if(useIDB){
+        idbSet(k,v).catch(e=>{ console.warn("IndexedDB save failed",e); toast(T('save_fail')); });
+      }else if(localOK){
+        try{ localStorage.setItem(k,v); return true; }catch(e){ toast(T('save_fail')); return false; }
+      }else{ toast(T('save_fail')); return false; }
+      return true;
+    },
+    async setAsync(k,v){
+      mem[k]=v;
+      if(useIDB){ await idbSet(k,v); return true; }
+      if(localOK){ localStorage.setItem(k,v); return true; }
+      mem[k]=v; return true;
+    },
+    async mediaPut(id,blob){ if(!useIDB) throw new Error("Media storage requires IndexedDB"); return mediaPut(id,blob); },
+    async mediaGet(id){ if(!useIDB) return null; return mediaGet(id); },
+    async mediaDel(id){ if(!useIDB) return false; return mediaDel(id); },
+    async mediaKeys(){ if(!useIDB) return []; return mediaKeys(); },
+    async mediaClear(){ if(!useIDB) return false; return mediaClear(); },
+    async secretGet(k){ if(!useIDB) return null; return secretGet(k); },
+    async secretSet(k,v){ if(!useIDB) throw new Error("Secure storage requires IndexedDB"); return secretSet(k,v); },
+    async secretDel(k){ if(!useIDB) return false; return secretDel(k); },
+    async secretClear(){ if(!useIDB) return false; return secretClear(); },
+    async rawGet(k){ if(!useIDB) return null; return idbGet(k); },
+    async rawSet(k,v){ if(!useIDB) throw new Error("IndexedDB unavailable"); return idbSet(k,v); },
+    async rawDel(k){ if(!useIDB) return false; return idbDel(k); },
+    mediaAvailable(){ return useIDB; },
+    del(k){
+      delete mem[k];
+      if(useIDB){ idbDel(k).catch(e=>console.warn("IndexedDB delete failed",e)); }
+      if(localOK){ try{ localStorage.removeItem(k); }catch(e){} }
+    },
+    backend(){ return useIDB ? "IndexedDB" : (localOK ? "localStorage fallback" : "memory"); }
   };
 })();
+
+/* ---------- Secure local API-key vault (Web Crypto + IndexedDB) ----------
+   The API key is never persisted as plaintext. A non-extractable AES-GCM CryptoKey
+   is structured-cloned into IndexedDB and is local to this browser profile/origin.
+   This protects secrets at rest; it cannot protect against malicious code already
+   executing with the same app origin while the key is in use. ---------- */
+const SecretVault = (()=>{
+  const MASTER_KEY_ID = "api_master_key_v1";
+  const API_SECRET_ID = "api_key_cipher_v1";
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  function supported(){ return !!(window.crypto && crypto.subtle && Store.mediaAvailable()); }
+  async function masterKey(){
+    let key = await Store.secretGet(MASTER_KEY_ID);
+    if(key) return key;
+    key = await crypto.subtle.generateKey({name:"AES-GCM",length:256}, false, ["encrypt","decrypt"]);
+    await Store.secretSet(MASTER_KEY_ID,key);
+    return key;
+  }
+  async function save(value){
+    value=String(value||"");
+    if(!value){ await remove(); return true; }
+    if(!supported()) return false;
+    const key=await masterKey();
+    const iv=crypto.getRandomValues(new Uint8Array(12));
+    const cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,enc.encode(value));
+    await Store.secretSet(API_SECRET_ID,{v:1,iv:Array.from(iv),cipher:Array.from(new Uint8Array(cipher))});
+    return true;
+  }
+  async function load(){
+    if(!supported()) return "";
+    try{
+      const rec=await Store.secretGet(API_SECRET_ID);
+      if(!rec) return "";
+      const key=await Store.secretGet(MASTER_KEY_ID);
+      if(!key) return "";
+      const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:new Uint8Array(rec.iv)},key,new Uint8Array(rec.cipher));
+      return dec.decode(plain);
+    }catch(e){ console.warn("Secure API key could not be decrypted",e); return ""; }
+  }
+  async function remove(){ try{ await Store.secretDel(API_SECRET_ID); }catch(e){} }
+  return {supported,save,load,remove};
+})();
+
+/* ---------- Offline & security helpers ---------- */
+const OFFLINE_VENDOR_CACHE = "skannest-vendor-1.9.0";
+const OFFLINE_VENDOR_URLS = [
+  "https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js",
+  "https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js",
+  "https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js",
+  "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js",
+  "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js",
+  "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js",
+  "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js",
+  "https://docs.opencv.org/4.10.0/opencv.js"
+];
+function secureWebContext(){ return location.protocol==="https:" || location.hostname==="localhost" || location.hostname==="127.0.0.1"; }
+async function cacheSuccessfulExternal(url){
+  if(!('caches' in window) || !secureWebContext() || !/^https:\/\//i.test(url)) return;
+  try{
+    const cache=await caches.open(OFFLINE_VENDOR_CACHE);
+    const req=new Request(url,{mode:"cors",credentials:"omit",referrerPolicy:"no-referrer"});
+    const existing=await cache.match(req);
+    if(existing) return;
+    const resp=await fetch(req);
+    if(resp && (resp.ok || resp.type==="opaque")) await cache.put(req,resp.clone());
+  }catch(e){ /* caching is best-effort only */ }
+}
+async function offlineCachedCount(){
+  if(!('caches' in window) || !secureWebContext()) return 0;
+  try{
+    const cache=await caches.open(OFFLINE_VENDOR_CACHE); let n=0;
+    for(const url of OFFLINE_VENDOR_URLS){ if(await cache.match(url)) n++; }
+    return n;
+  }catch(e){ return 0; }
+}
+async function refreshOfflineInfo(){
+  const el=document.getElementById('offlineInfo'); if(!el) return;
+  const he=state.lang==='he';
+  if(!secureWebContext()){
+    el.innerHTML=`<b>⚠️ ${he?'מצב קובץ מקומי':'Local file mode'}</b><br><span style="color:var(--text-dim)">${he?'האפליקציה עובדת מקומית, אבל Service Worker ומטמון Offline מלא דורשים התקנת PWA או הפעלה דרך HTTPS/localhost.':'The app works locally, but full Service Worker/offline caching requires an installed PWA or HTTPS/localhost.'}</span>`;
+    return;
+  }
+  const n=await offlineCachedCount();
+  let persisted=false; try{ persisted=!!(navigator.storage?.persisted && await navigator.storage.persisted()); }catch(e){}
+  el.innerHTML=`<b>${navigator.onLine?'🟢':'🟠'} ${he?(navigator.onLine?'מחובר לרשת':'ללא אינטרנט'):(navigator.onLine?'Online':'Offline')}</b><br>
+    <span style="color:var(--text-dim)">${he?`כלים מקומיים שמורים: ${n}/${OFFLINE_VENDOR_URLS.length} · אחסון מתמשך: ${persisted?'פעיל':'לא אושר'}`:`Cached local tools: ${n}/${OFFLINE_VENDOR_URLS.length} · Persistent storage: ${persisted?'enabled':'not granted'}`}</span>`;
+}
+async function prepareOfflineTools(){
+  const he=state.lang==='he';
+  if(!secureWebContext() || !('caches' in window)){
+    toast(he?'⚠️ כדי להכין Offline מלא, התקן את SkanNest כ-PWA או הפעל דרך HTTPS/localhost.':'⚠️ Install SkanNest as a PWA or run via HTTPS/localhost to prepare full offline mode.');
+    return;
+  }
+  if(!navigator.onLine){ toast(he?'⚠️ צריך חיבור אינטרנט להכנה הראשונית.':'⚠️ Internet is required for the initial offline preparation.'); return; }
+  const cache=await caches.open(OFFLINE_VENDOR_CACHE); let done=0,failed=0;
+  for(const url of OFFLINE_VENDOR_URLS){
+    try{
+      const req=new Request(url,{mode:"cors",credentials:"omit",referrerPolicy:"no-referrer"});
+      if(!(await cache.match(req))){
+        const r=await fetch(req,{cache:"reload"});
+        if(!r.ok && r.type!=="opaque") throw new Error('HTTP '+r.status);
+        await cache.put(req,r.clone());
+      }
+      done++;
+    }catch(e){ failed++; console.warn('Offline cache failed',url,e); }
+    const el=document.getElementById('offlineInfo'); if(el) el.textContent=(he?'מכין כלים לעבודה ללא אינטרנט... ':'Preparing offline tools... ')+(done+failed)+'/'+OFFLINE_VENDOR_URLS.length;
+  }
+  await refreshOfflineInfo();
+  toast(failed?(he?`⚠️ נשמרו ${done} כלים; ${failed} לא הצליחו. נסה שוב כשיש חיבור יציב.`:`⚠️ Cached ${done}; ${failed} failed. Try again on a stable connection.`):(he?'✓ הכלים המקומיים הוכנו לעבודה ללא אינטרנט':'✓ Local tools are prepared for offline use'));
+}
+async function requestPersistentStorage(){
+  const he=state.lang==='he';
+  if(!navigator.storage?.persist){ toast(he?'⚠️ הדפדפן הזה לא תומך בבקשת אחסון מתמשך.':'⚠️ This browser does not support persistent storage requests.'); return; }
+  try{
+    const ok=await navigator.storage.persist();
+    toast(ok?(he?'✓ הדפדפן התבקש לשמור את נתוני SkanNest באופן מתמשך':'✓ Persistent storage enabled'):(he?'הדפדפן לא אישר אחסון מתמשך כרגע':'The browser did not grant persistent storage'));
+    refreshOfflineInfo();
+  }catch(e){ toast('⚠️ '+e.message); }
+}
+window.addEventListener('online',()=>refreshOfflineInfo());
+window.addEventListener('offline',()=>refreshOfflineInfo());
 
 /* ---------- Robust script loader: tries multiple CDNs in order ---------- */
 function loadScriptWithFallback(urls, isReady, id){
@@ -271,6 +604,7 @@ function loadScriptWithFallback(urls, isReady, id){
       s.src=urls[i++];
       s.async=true;
       s.onload=()=>{
+        cacheSuccessfulExternal(s.src);
         // some libs (opencv) need extra init time — poll isReady briefly
         if(!isReady){ resolve(true); return; }
         let tries=0;
@@ -301,7 +635,8 @@ const LANG = {
     fill_tap_text:"הקש על המסמך כדי להוסיף טקסט", fill_tap_sign:"הקש על המסמך כדי להוסיף חתימה", fill_tap_here:"הקש להקלדה", fill_color:"צבע הטקסט",
     fill_move:"בחר/הזז", fill_undo:"בטל", fill_clear:"נקה", fill_tap_select:"הקש על טקסט/חתימה כדי לבחור, לגרור להזזה, לשנות גודל או למחוק", fill_placed:"✓ נוסף — גרור להזזה, או השתמש בידיות", fill_nothing_undo:"אין מה לבטל", fill_clear_q:"למחוק את הכל?", fill_clear_d:"כל הטקסטים והחתימות שהוספת יימחקו.",
     fill_tap_add:"בחר 🔤 טקסט או ✍️ חתימה, ואז הקש על המסמך", fill_place_hint_text:"גרור את הטקסט למקום, וקבע גודל למטה", fill_place_hint_sign:"גרור את החתימה למקום, וקבע גודל למטה", fill_placing_text:"מיקום טקסט", fill_placing_sign:"מיקום חתימה", fill_drag_hint:"גרור להזזה", fill_size_label:"גודל",
-    fill_exit_q:"לצאת בלי לייצא?", fill_exit_d:"השינויים לא יישמרו. ייצא PDF כדי לשמור.",
+    fill_exit_q:"לצאת בלי לשמור?", fill_exit_d:"השינויים לא יישמרו. שמור במסמכים שלי או ייצא PDF לפני היציאה.",
+    fill_save_docs:"שמור במסמכים שלי", fill_saved_docs:"✓ המסמך החתום נשמר במסמכים שלי", signed_docs:"מסמכים חתומים", other_docs:"מסמכים אחרים", fill_open_editor:"פתח במלא וחתום",
     sig_draw:"כתב יד", sig_type:"הקלדה", sig_your_name:"הקלד את שמך",
     preview_title:"תצוגה מקדימה", edit_bounds:"ערוך גבולות",
     back:"חזרה", settings:"הגדרות", cancel:"ביטול", save:"שמור", close:"סגור",
@@ -330,7 +665,7 @@ const LANG = {
     sign:"חתום", del_doc_q:"למחוק את המסמך?", del_doc_d:"פעולה בלתי הפיכה.",
     // QR
     qr_title:"סריקת קוד", qr_sub:"כוון את המצלמה לקוד",
-    qr_start:"התחל סריקה", qr_result:"תוצאה", qr_open:"פתח קישור",
+    qr_start:"התחל סריקה", qr_upload:"העלה תמונה של QR / ברקוד", qr_result:"תוצאה", qr_open:"פתח קישור",
     qr_copy:"העתק", qr_add_contact:"הוסף איש קשר", qr_connect_wifi:"פרטי WiFi",
     qr_type_url:"קישור", qr_type_text:"טקסט", qr_type_wifi:"רשת WiFi",
     qr_type_contact:"איש קשר", qr_type_barcode:"ברקוד מוצר",
@@ -373,7 +708,7 @@ const LANG = {
     lib_loading:"טוען כלי עיבוד…", no_text_found:"לא זוהה טקסט",
     ocr_weak:"⚠️ ה-OCR החינמי מתקשה בתמונה הזו (במיוחד בעברית או צילום לא חד). לתוצאה מדויקת בהרבה, חבר מפתח בחינם והשתמש ב-OCR ברמת Pro.",
     magic_erase:"מחיקת כתמים", enter_text:"הוסף טקסט", add_signature:"הוסף חתימה",
-    sig_step1:"1. צייר את החתימה שלך כאן:", sig_step2:"2. היכן למקם את החתימה?", sig_tap_hint:"הקש על המסמך במקום שבו תרצה את החתימה, וכוונן את הגודל.", sig_next:"המשך למיקום", sig_size:"גודל החתימה", sig_page:"על איזה עמוד?", sig_empty:"⚠️ צייר חתימה קודם", sig_place:"מקם חתימה",
+    sig_step1:"1. צייר את החתימה שלך כאן:", sig_color:"צבע החתימה", sig_step2:"2. היכן למקם את החתימה?", sig_tap_hint:"הקש על המסמך במקום שבו תרצה את החתימה, וכוונן את הגודל.", sig_next:"המשך למיקום", sig_size:"גודל החתימה", sig_page:"על איזה עמוד?", sig_empty:"⚠️ צייר חתימה קודם", sig_place:"מקם חתימה",
     clear_sig:"נקה", apply:"החל",
   },
   en:{
@@ -392,7 +727,8 @@ const LANG = {
     fill_tap_text:"Tap the document to add text", fill_tap_sign:"Tap the document to add a signature", fill_tap_here:"Tap to type", fill_color:"Text color",
     fill_move:"Select/Move", fill_undo:"Undo", fill_clear:"Clear", fill_tap_select:"Tap a text/signature to select — drag to move, resize, or delete", fill_placed:"✓ Added — drag to move, or use the handles", fill_nothing_undo:"Nothing to undo", fill_clear_q:"Clear everything?", fill_clear_d:"All text and signatures you added will be removed.",
     fill_tap_add:"Pick 🔤 Text or ✍️ Sign, then tap the document", fill_place_hint_text:"Drag the text into place, set the size below", fill_place_hint_sign:"Drag the signature into place, set the size below", fill_placing_text:"Placing text", fill_placing_sign:"Placing signature", fill_drag_hint:"drag to move", fill_size_label:"Size",
-    fill_exit_q:"Exit without exporting?", fill_exit_d:"Changes won't be saved. Export a PDF to keep them.",
+    fill_exit_q:"Exit without saving?", fill_exit_d:"Changes won't be saved. Save to My Documents or export a PDF first.",
+    fill_save_docs:"Save to My Documents", fill_saved_docs:"✓ Signed document saved to My Documents", signed_docs:"Signed Documents", other_docs:"Other Documents", fill_open_editor:"Open in Fill & Sign",
     sig_draw:"Handwrite", sig_type:"Type", sig_your_name:"Type your name",
     preview_title:"Preview", edit_bounds:"Edit borders",
     back:"Back", settings:"Settings", cancel:"Cancel", save:"Save", close:"Close",
@@ -417,7 +753,7 @@ const LANG = {
     open_doc:"Open", ocr_text:"Recognized text", translate:"Translate",
     sign:"Sign", del_doc_q:"Delete this document?", del_doc_d:"This cannot be undone.",
     qr_title:"Scan Code", qr_sub:"Point camera at the code",
-    qr_start:"Start Scanning", qr_result:"Result", qr_open:"Open link",
+    qr_start:"Start Scanning", qr_upload:"Upload QR / barcode image", qr_result:"Result", qr_open:"Open link",
     qr_copy:"Copy", qr_add_contact:"Add contact", qr_connect_wifi:"WiFi details",
     qr_type_url:"Link", qr_type_text:"Text", qr_type_wifi:"WiFi network",
     qr_type_contact:"Contact", qr_type_barcode:"Product barcode",
@@ -453,7 +789,7 @@ const LANG = {
     lib_loading:"Loading processing tools…", no_text_found:"No text detected",
     ocr_weak:"⚠️ Free OCR struggled with this image (especially Hebrew or blurry shots). For far better accuracy, connect a free key and use Pro OCR.",
     magic_erase:"Erase marks", enter_text:"Add text", add_signature:"Add signature",
-    sig_step1:"1. Draw your signature here:", sig_step2:"2. Where to place it?", sig_tap_hint:"Tap the document where you want the signature, then adjust the size.", sig_next:"Next: place it", sig_size:"Signature size", sig_page:"On which page?", sig_empty:"⚠️ Draw a signature first", sig_place:"Place signature",
+    sig_step1:"1. Draw your signature here:", sig_color:"Signature color", sig_step2:"2. Where to place it?", sig_tap_hint:"Tap the document where you want the signature, then adjust the size.", sig_next:"Next: place it", sig_size:"Signature size", sig_page:"On which page?", sig_empty:"⚠️ Draw a signature first", sig_place:"Place signature",
     clear_sig:"Clear", apply:"Apply",
   },
   ru:{
@@ -533,7 +869,7 @@ const LANG = {
     lib_loading:"Загрузка инструментов…", no_text_found:"Текст не найден",
     ocr_weak:"⚠️ Бесплатный OCR плохо справился с этим изображением. Для лучшей точности подключите ключ и используйте Pro OCR.",
     magic_erase:"Стереть пятна", enter_text:"Добавить текст", add_signature:"Подпись",
-    sig_step1:"1. Нарисуйте подпись здесь:", sig_step2:"2. Где разместить?", sig_tap_hint:"Коснитесь документа в нужном месте и настройте размер.", sig_next:"Далее: разместить", sig_size:"Размер подписи", sig_page:"На какой странице?", sig_empty:"⚠️ Сначала нарисуйте подпись", sig_place:"Разместить",
+    sig_step1:"1. Нарисуйте подпись здесь:", sig_color:"Цвет подписи", sig_step2:"2. Где разместить?", sig_tap_hint:"Коснитесь документа в нужном месте и настройте размер.", sig_next:"Далее: разместить", sig_size:"Размер подписи", sig_page:"На какой странице?", sig_empty:"⚠️ Сначала нарисуйте подпись", sig_place:"Разместить",
     clear_sig:"Очистить", apply:"Применить",
   },
   es:{
@@ -613,7 +949,7 @@ const LANG = {
     lib_loading:"Cargando herramientas…", no_text_found:"No se detectó texto",
     ocr_weak:"⚠️ El OCR gratuito tuvo dificultades con esta imagen. Para mayor precisión, conecta una clave y usa Pro OCR.",
     magic_erase:"Borrar manchas", enter_text:"Añadir texto", add_signature:"Firma",
-    sig_step1:"1. Dibuja tu firma aquí:", sig_step2:"2. ¿Dónde colocarla?", sig_tap_hint:"Toca el documento donde quieras la firma y ajusta el tamaño.", sig_next:"Siguiente: colocar", sig_size:"Tamaño de la firma", sig_page:"¿En qué página?", sig_empty:"⚠️ Dibuja una firma primero", sig_place:"Colocar firma",
+    sig_step1:"1. Dibuja tu firma aquí:", sig_color:"Color de firma", sig_step2:"2. ¿Dónde colocarla?", sig_tap_hint:"Toca el documento donde quieras la firma y ajusta el tamaño.", sig_next:"Siguiente: colocar", sig_size:"Tamaño de la firma", sig_page:"¿En qué página?", sig_empty:"⚠️ Dibuja una firma primero", sig_place:"Colocar firma",
     clear_sig:"Limpiar", apply:"Aplicar",
   },
   ar:{
@@ -693,36 +1029,144 @@ const LANG = {
     lib_loading:"تحميل أدوات المعالجة…", no_text_found:"لم يُكتشف نص",
     ocr_weak:"⚠️ واجه OCR المجاني صعوبة مع هذه الصورة. لدقة أفضل، اربط مفتاحاً واستخدم OCR بمستوى Pro.",
     magic_erase:"مسح البقع", enter_text:"إضافة نص", add_signature:"توقيع",
-    sig_step1:"1. ارسم توقيعك هنا:", sig_step2:"2. أين تضعه؟", sig_tap_hint:"انقر على المستند حيث تريد التوقيع، ثم اضبط الحجم.", sig_next:"التالي: التحديد", sig_size:"حجم التوقيع", sig_page:"على أي صفحة؟", sig_empty:"⚠️ ارسم توقيعاً أولاً", sig_place:"ضع التوقيع",
+    sig_step1:"1. ارسم توقيعك هنا:", sig_color:"لون التوقيع", sig_step2:"2. أين تضعه؟", sig_tap_hint:"انقر على المستند حيث تريد التوقيع، ثم اضبط الحجم.", sig_next:"التالي: التحديد", sig_size:"حجم التوقيع", sig_page:"على أي صفحة؟", sig_empty:"⚠️ ارسم توقيعاً أولاً", sig_place:"ضع التوقيع",
     clear_sig:"مسح", apply:"تطبيق",
   }
 };
 
 
 /* ---------- App state ---------- */
-let state = {
+const DEFAULT_STATE = {
   lang:"he", theme:"gold", mode:"dark", username:"",
-  docs:[], // {id,name,cat,pages:[dataURL],ocr:"",created,fav}
+  docs:[], // {id,name,cat,pages:["media:<id>"],ocr:"",created,fav}
   ai:{ provider:"tesseract", key:"", model:"", models:[] },
+  storage:{ mode:"browser", folderName:"" },
+  groups:[], // {id,name,created}
   onboarded:false
 };
+let state = structuredClone(DEFAULT_STATE);
 
-function loadState(){
+const mediaUrlCache = new Map();
+let _saveQueue = Promise.resolve();
+
+function isMediaRef(v){ return typeof v==="string" && v.startsWith("media:"); }
+function mediaIdFromRef(v){ return isMediaRef(v) ? v.slice(6) : null; }
+function newMediaId(){ return "m"+Date.now().toString(36)+Math.random().toString(36).slice(2,10); }
+function dataUrlToBlob(dataUrl){
+  const [head,b64] = String(dataUrl).split(",");
+  const mime = (head.match(/data:([^;]+)/)||[])[1] || "image/jpeg";
+  const bin = atob(b64||"");
+  const bytes = new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+  return new Blob([bytes],{type:mime});
+}
+function blobToDataUrl(blob){
+  return new Promise((resolve,reject)=>{
+    const r=new FileReader(); r.onload=()=>resolve(r.result); r.onerror=()=>reject(r.error); r.readAsDataURL(blob);
+  });
+}
+async function ensureMediaRef(value){
+  if(isMediaRef(value)) return value;
+  if(typeof value!=="string" || !value.startsWith("data:")) return value;
+  // Keep legacy Data URLs only as a compatibility fallback when IndexedDB is unavailable.
+  if(!Store.mediaAvailable()) return value;
+  const id=newMediaId();
+  const blob=dataUrlToBlob(value);
+  await Store.mediaPut(id,blob);
+  const ref="media:"+id;
+  mediaUrlCache.set(ref, URL.createObjectURL(blob));
+  return ref;
+}
+async function pageSrcAsync(ref){
+  if(!isMediaRef(ref)) return ref||"";
+  if(mediaUrlCache.has(ref)) return mediaUrlCache.get(ref);
+  const blob=await Store.mediaGet(mediaIdFromRef(ref));
+  if(!blob) return "";
+  const url=URL.createObjectURL(blob); mediaUrlCache.set(ref,url); return url;
+}
+function pageSrc(ref){ return isMediaRef(ref) ? (mediaUrlCache.get(ref)||"") : (ref||""); }
+async function pageToDataUrl(ref){
+  if(!isMediaRef(ref)) return ref;
+  const blob=await Store.mediaGet(mediaIdFromRef(ref));
+  if(!blob) throw new Error("Missing document page");
+  return blobToDataUrl(blob);
+}
+async function hydrateMediaUrls(){
+  for(const d of state.docs||[]){
+    for(const p of d.pages||[]) if(isMediaRef(p) && !mediaUrlCache.has(p)) await pageSrcAsync(p);
+  }
+}
+async function migrateDocumentMedia(){
+  let changed=false;
+  for(const d of state.docs||[]){
+    if(!Array.isArray(d.pages)) d.pages=[];
+    for(let i=0;i<d.pages.length;i++){
+      if(typeof d.pages[i]==="string" && d.pages[i].startsWith("data:")){
+        d.pages[i]=await ensureMediaRef(d.pages[i]); changed=true;
+      }
+    }
+  }
+  return changed;
+}
+async function cleanupOrphanMedia(){
+  if(!Store.mediaAvailable()) return;
+  const used=new Set();
+  for(const d of state.docs||[]) for(const p of d.pages||[]) if(isMediaRef(p)) used.add(mediaIdFromRef(p));
+  const keys=await Store.mediaKeys();
+  for(const id of keys){
+    if(!used.has(String(id))){
+      const ref="media:"+id;
+      if(mediaUrlCache.has(ref)){ URL.revokeObjectURL(mediaUrlCache.get(ref)); mediaUrlCache.delete(ref); }
+      await Store.mediaDel(id);
+    }
+  }
+}
+async function loadState(){
+  let legacyPlainKey="";
   try{
     const raw = Store.get(STORE_KEY);
-    if(raw){ const d=JSON.parse(raw); state = {...state, ...d, ai:{...state.ai, ...(d.ai||{})}}; }
+    if(raw){
+      const d=JSON.parse(raw);
+      legacyPlainKey=String(d?.ai?.key||"");
+      state = {...state, ...d, ai:{...state.ai, ...(d.ai||{}), key:""}, storage:{...state.storage, ...(d.storage||{})}, groups:Array.isArray(d.groups)?d.groups:[]};
+    }
   }catch(e){ console.warn("load failed",e); }
   migrate();
+  // 1.8.4 migration: move any legacy plaintext key into the encrypted vault.
+  if(legacyPlainKey){
+    try{
+      if(await SecretVault.save(legacyPlainKey)) state.ai.key=legacyPlainKey;
+      else state.ai.key=legacyPlainKey; // current session only when secure storage is unavailable
+    }catch(e){ console.warn("API-key migration failed; key kept only in memory",e); state.ai.key=legacyPlainKey; }
+  }else{
+    try{ state.ai.key=await SecretVault.load(); }catch(e){ state.ai.key=""; }
+  }
+  const changed=await migrateDocumentMedia();
+  await hydrateMediaUrls();
+  // Always rewrite state once so a legacy plaintext key is removed from persisted state.
+  if(changed || legacyPlainKey) await persistStateNow();
 }
-function saveState(){ Store.set(STORE_KEY, JSON.stringify(state)); }
+async function persistStateNow(){
+  await migrateDocumentMedia();
+  // API keys are runtime-only in state. Persist only a redacted copy.
+  const safeState={...state,ai:{...(state.ai||{}),key:""}};
+  await Store.setAsync(STORE_KEY, JSON.stringify(safeState));
+  await cleanupOrphanMedia();
+  return true;
+}
+function saveState(){
+  _saveQueue=_saveQueue.then(()=>persistStateNow()).catch(e=>{ console.warn("save failed",e); toast(T('save_fail')); });
+  return _saveQueue;
+}
 
 /* ---------- Migration: purge stale hard-coded model names (golden rule) ---------- */
 function migrate(){
   const stale = ["gemini-2.5-flash","gemini-2.0-flash","gemini-1.5-flash","gemini-1.5-pro","gemini-pro"];
   if(state.ai && stale.includes(state.ai.model)){
     state.ai.model = ""; // will fall back to current default
-    saveState();
+    return true;
   }
+  return false;
 }
 
 /* ---------- i18n ---------- */
@@ -841,8 +1285,157 @@ function renderHome(){
   </div>`;
 }
 
+/* ---------- Device folder / File System Access ---------- */
+const DEVICE_FOLDER_KEY = "skannest_device_folder_handle";
+let deviceFolderHandle = null;
+
+function fsAccessSupported(){
+  return !!(window.showDirectoryPicker && window.isSecureContext);
+}
+function fsSavePickerSupported(){
+  return !!(window.showSaveFilePicker && window.isSecureContext);
+}
+async function loadDeviceFolderHandle(){
+  try{ deviceFolderHandle = await Store.rawGet(DEVICE_FOLDER_KEY); }catch(e){ deviceFolderHandle=null; }
+  if(deviceFolderHandle && !state.storage.folderName) state.storage.folderName=deviceFolderHandle.name||"";
+}
+async function ensureFolderPermission(handle, write=true){
+  if(!handle) return false;
+  const opts={mode:write?"readwrite":"read"};
+  try{
+    if((await handle.queryPermission(opts)) === "granted") return true;
+    return (await handle.requestPermission(opts)) === "granted";
+  }catch(e){ return false; }
+}
+async function chooseDeviceFolder(){
+  if(!fsAccessSupported()){
+    showModal(`<h3>📁 ${state.lang==='he'?'תיקייה במכשיר':'Device folder'}</h3><p style="color:var(--text-dim)">${state.lang==='he'?'הדפדפן או אופן ההפעלה הנוכחי אינם תומכים בגישה ישירה לתיקייה. נסה Chrome/Edge דרך HTTPS או כאפליקציית PWA. עדיין אפשר לשמור מסמך בודד או לייצא קבצים בהורדה רגילה.':'This browser or launch mode does not support direct folder access. Try Chrome/Edge over HTTPS or as an installed PWA. You can still save individual files using normal downloads.'}</p><button class="btn" onclick="closeModal()">${T('close')}</button>`);
+    return false;
+  }
+  try{
+    const picked=await window.showDirectoryPicker({mode:"readwrite"});
+    if(!(await ensureFolderPermission(picked,true))) throw new Error(state.lang==='he'?'לא ניתנה הרשאת כתיבה לתיקייה':'Write permission was not granted');
+    deviceFolderHandle=picked;
+    await Store.rawSet(DEVICE_FOLDER_KEY,picked);
+    state.storage={...(state.storage||{}),mode:"device",folderName:picked.name||""};
+    await saveState();
+    renderApp();
+    toast(state.lang==='he'?'✓ תיקיית SkanNest חוברה':'✓ SkanNest folder connected');
+    return true;
+  }catch(e){ if(e && e.name!=="AbortError") toast("⚠️ "+e.message); return false; }
+}
+async function useBrowserStorage(){
+  state.storage={...(state.storage||{}),mode:"browser"};
+  await saveState(); renderApp();
+  toast(state.lang==='he'?'✓ אחסון בדפדפן נבחר':'✓ Browser storage selected');
+}
+async function disconnectDeviceFolder(){
+  deviceFolderHandle=null;
+  try{ await Store.rawDel(DEVICE_FOLDER_KEY); }catch(e){}
+  state.storage={mode:"browser",folderName:""};
+  await saveState(); renderApp();
+  toast(state.lang==='he'?'✓ התיקייה נותקה':'✓ Folder disconnected');
+}
+async function getSkanNestRoot(handle=deviceFolderHandle){
+  if(!handle) throw new Error(state.lang==='he'?'לא נבחרה תיקייה':'No folder selected');
+  if(!(await ensureFolderPermission(handle,true))) throw new Error(state.lang==='he'?'נדרשת הרשאה לתיקייה':'Folder permission is required');
+  return await handle.getDirectoryHandle("SkanNest",{create:true});
+}
+async function writeFileHandle(dir,name,blobOrText,type="application/octet-stream"){
+  const fh=await dir.getFileHandle(name,{create:true});
+  const w=await fh.createWritable();
+  const data = blobOrText instanceof Blob ? blobOrText : new Blob([blobOrText],{type});
+  await w.write(data); await w.close();
+}
+async function buildPDFBlob(doc){
+  await loadJsPDF();
+  const { jsPDF }=window.jspdf;
+  const pdf=new jsPDF({unit:"pt",format:"a4"});
+  const pw=pdf.internal.pageSize.getWidth(), ph=pdf.internal.pageSize.getHeight();
+  for(let i=0;i<doc.pages.length;i++){
+    if(i>0) pdf.addPage();
+    const pageUrl=pageSrc(doc.pages[i]) || await pageSrcAsync(doc.pages[i]);
+    const img=await loadImg(pageUrl);
+    const ratio=Math.min(pw/img.width,ph/img.height);
+    const w=img.width*ratio,h=img.height*ratio;
+    pdf.addImage(img,"JPEG",(pw-w)/2,(ph-h)/2,w,h);
+  }
+  pdf.setFontSize(8); pdf.setTextColor(150);
+  pdf.text(`${state.username||"SkanNest"} · ${fmtDate(doc.created)} · SkanNest`,20,ph-14);
+  return pdf.output("blob");
+}
+async function saveDocumentToFolder(doc, handle=deviceFolderHandle, silent=false){
+  if(!doc) return false;
+  try{
+    const root=await getSkanNestRoot(handle);
+    const folderName = doc.signed ? "Signed Documents" : "Documents";
+    const docsDir=await root.getDirectoryHandle(folderName,{create:true});
+    const safeName=sanitize(doc.name).slice(0,70)||"Document";
+    const docDir=await docsDir.getDirectoryHandle(`${safeName}_${doc.id}`,{create:true});
+    for(let i=0;i<doc.pages.length;i++){
+      let blob;
+      if(isMediaRef(doc.pages[i])) blob=await Store.mediaGet(mediaIdFromRef(doc.pages[i]));
+      else blob=dataUrlToBlob(doc.pages[i]);
+      if(blob) await writeFileHandle(docDir,`page_${String(i+1).padStart(2,'0')}.jpg`,blob,"image/jpeg");
+    }
+    const pdfBlob=await buildPDFBlob(doc);
+    await writeFileHandle(docDir,`${safeName}.pdf`,pdfBlob,"application/pdf");
+    const meta={id:doc.id,name:doc.name,category:doc.cat,groupId:doc.groupId||"",groupName:groupName(doc.groupId),created:doc.created,favorite:!!doc.fav,ocr:doc.ocr||"",pages:doc.pages.length,signed:!!doc.signed,signedAt:doc.signedAt||null,sourceDocId:doc.sourceDocId||null,exportedAt:new Date().toISOString(),appVersion:VERSION};
+    await writeFileHandle(docDir,"metadata.json",JSON.stringify(meta,null,2),"application/json");
+    if(!silent) toast(state.lang==='he'?'✓ המסמך נשמר בתיקיית המכשיר':'✓ Document saved to device folder');
+    return true;
+  }catch(e){ if(!silent) toast("⚠️ "+e.message); return false; }
+}
+async function maybeSyncDocumentToDevice(doc){
+  if(state.storage?.mode!=="device") return true;
+  if(!deviceFolderHandle){
+    toast(state.lang==='he'?'⚠️ יש לחבר מחדש את תיקיית המכשיר':'⚠️ Reconnect the device folder');
+    return false;
+  }
+  return saveDocumentToFolder(doc,deviceFolderHandle,true);
+}
+async function saveSelectedDocToDevice(doc){
+  if(!doc) return;
+  try{
+    const blob=await buildPDFBlob(doc);
+    const filename=sanitize(doc.name)+".pdf";
+    if(fsSavePickerSupported()){
+      const fh=await window.showSaveFilePicker({suggestedName:filename,types:[{description:"PDF",accept:{"application/pdf":[".pdf"]}}]});
+      const w=await fh.createWritable(); await w.write(blob); await w.close();
+      toast(state.lang==='he'?'✓ המסמך נשמר במכשיר':'✓ Document saved to device');
+    }else{
+      const url=URL.createObjectURL(blob); const a=document.createElement("a"); a.href=url; a.download=filename; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+      toast(T('done'));
+    }
+  }catch(e){ if(e && e.name!=="AbortError") toast("⚠️ "+e.message); }
+}
+async function saveAllDocsToDevice(){
+  if(!state.docs.length){ toast(T('no_docs')); return; }
+  let handle=deviceFolderHandle;
+  if(!handle){
+    if(!fsAccessSupported()){
+      showModal(`<h3>📦 ${state.lang==='he'?'שמירת כל המסמכים':'Save all documents'}</h3><p style="color:var(--text-dim)">${state.lang==='he'?'שמירה ישירה של תיקייה אינה נתמכת במצב הנוכחי. אפשר לייצא מסמכים בודדים כ-PDF.':'Direct folder saving is not supported in the current mode. Individual documents can still be exported as PDF.'}</p><button class="btn" onclick="closeModal()">${T('close')}</button>`); return;
+    }
+    try{ handle=await window.showDirectoryPicker({mode:"readwrite"}); }catch(e){ return; }
+  }
+  toast(T('processing'));
+  let ok=0;
+  for(const d of state.docs) if(await saveDocumentToFolder(d,handle,true)) ok++;
+  toast(state.lang==='he'?`✓ נשמרו ${ok} מתוך ${state.docs.length} מסמכים`:`✓ Saved ${ok} of ${state.docs.length} documents`);
+}
+
+async function refreshStorageInfo(){
+  const el=document.getElementById('storageInfo'); if(!el)return;
+  let usageText=state.lang==='he'?'לא זמין':'Unavailable';
+  try{ if(navigator.storage?.estimate){ const e=await navigator.storage.estimate(); const fmt=n=>{ n=Number(n||0); if(n>=1024*1024*1024) return `${(n/1024/1024/1024).toFixed(1)} GB`; if(n>=1024*1024) return `${(n/1024/1024).toFixed(n>=100*1024*1024?0:1)} MB`; if(n>=1024) return `${(n/1024).toFixed(0)} KB`; return `${n} B`; }; usageText=e.quota?(state.lang==='he'?`${fmt(e.usage)} בשימוש מתוך כ־${fmt(e.quota)} זמינים`:`${fmt(e.usage)} used of about ${fmt(e.quota)} available`):fmt(e.usage); } }catch(e){}
+  const pages=state.docs.reduce((a,d)=>a+(d.pages?.length||0),0);
+  el.innerHTML=`<b>${usageText}</b><span style="color:var(--text-dim);font-size:12px">${state.docs.length} ${state.lang==='he'?'מסמכים':'documents'} · ${pages} ${state.lang==='he'?'עמודים':'pages'}</span>`;
+}
+
 /* ---------- SETTINGS ---------- */
 function renderSettings(){
+  setTimeout(refreshStorageInfo,0);
+  setTimeout(refreshOfflineInfo,0);
   const langs = [["he","עברית"],["en","English"],["ru","Русский"],["es","Español"],["ar","العربية"]];
   return `${topBar()}
   <div class="screen active">
@@ -857,6 +1450,30 @@ function renderSettings(){
       </select>
       <label class="fld">${T('theme')}</label>
       <button class="btn outline" onclick="openThemePicker()">🎨 ${T('theme')} / ${T('mode')}</button>
+    </div>
+    <div class="card">
+      <h3>💾 ${state.lang==='he'?'אחסון מסמכים':'Document storage'}</h3>
+      <p style="color:var(--text-dim);font-size:13px;line-height:1.6">${state.lang==='he'?'בחר אם SkanNest תשמור את המסמכים בתוך האחסון המקומי של הדפדפן, או תשמור בנוסף עותק מסודר בתיקייה אמיתית במכשיר.':'Choose whether SkanNest keeps documents in local browser storage, or also maintains an organized copy in a real device folder.'}</p>
+      <div class="row-between" style="padding:10px 0;border-bottom:1px solid var(--border)"><span>${state.lang==='he'?'מצב נוכחי':'Current mode'}</span><b>${state.storage?.mode==='device'?'📁 '+(state.storage.folderName||'SkanNest'):'🗄️ '+(state.lang==='he'?'IndexedDB בדפדפן':'Browser IndexedDB')}</b></div>
+      <div id="storageInfo" class="row-between" style="padding:10px 0;border-bottom:1px solid var(--border)"><span>${state.lang==='he'?'שימוש באחסון':'Storage usage'}</span><span>${state.lang==='he'?'מחשב...':'Calculating...'}</span></div>
+      <div class="btn-row" style="margin-top:12px;flex-wrap:wrap">
+        <button class="btn ${state.storage?.mode==='browser'?'':'secondary'}" onclick="useBrowserStorage()">🗄️ ${state.lang==='he'?'שמור בדפדפן':'Use browser storage'}</button>
+        <button class="btn ${state.storage?.mode==='device'?'':'secondary'}" onclick="chooseDeviceFolder()">📁 ${state.lang==='he'?'בחר תיקייה במכשיר':'Choose device folder'}</button>
+      </div>
+      <div class="btn-row" style="margin-top:10px;flex-wrap:wrap">
+        <button class="btn outline" onclick="saveAllDocsToDevice()">📦 ${state.lang==='he'?'שמור את כל המסמכים במכשיר':'Save all documents to device'}</button>
+        ${deviceFolderHandle?`<button class="btn outline" onclick="disconnectDeviceFolder()">🔌 ${state.lang==='he'?'נתק תיקייה':'Disconnect folder'}</button>`:''}
+      </div>
+      <p style="color:var(--text-dim);font-size:12px;margin-top:10px">${state.lang==='he'?'הערה: IndexedDB ממשיך לשמור את אינדקס האפליקציה והמטא-דאטה כדי ש-SkanNest תעבוד במהירות. במצב תיקייה, נשמר גם עותק של המסמך בתיקייה שבחרת. מחיקה מתוך SkanNest אינה מוחקת אוטומטית עותק שכבר נשמר בתיקיית המכשיר.':'Note: IndexedDB still keeps the app index and metadata for fast operation. In folder mode, a copy of each document is also saved to your chosen folder. Deleting from SkanNest does not automatically delete a copy already written to the device folder.'}</p>
+    </div>
+    <div class="card">
+      <h3>🛡️ ${state.lang==='he'?'Offline ואבטחה':'Offline & Security'}</h3>
+      <div id="offlineInfo" style="font-size:13px;line-height:1.65;padding:8px 0">${state.lang==='he'?'בודק מצב...':'Checking status...'}</div>
+      <div class="btn-row" style="margin-top:10px;flex-wrap:wrap">
+        <button class="btn outline" onclick="prepareOfflineTools()">📥 ${state.lang==='he'?'הכן כלים לעבודה ללא אינטרנט':'Prepare offline tools'}</button>
+        <button class="btn secondary" onclick="requestPersistentStorage()">🧱 ${state.lang==='he'?'בקש אחסון מתמשך':'Request persistent storage'}</button>
+      </div>
+      <p style="color:var(--text-dim);font-size:12px;line-height:1.6;margin-top:10px">${state.lang==='he'?'SkanNest שומרת מסמכים מקומית. הכנת Offline שומרת במטמון גרסאות נעולות של כלי PDF, Word, QR, OpenCV ו-Tesseract. שירותי Gemini / OpenAI / Claude תמיד דורשים אינטרנט. בפעם הראשונה ש-Tesseract משתמש בשפה מסוימת ייתכן שיידרש חיבור להורדת נתוני השפה.':'SkanNest stores documents locally. Offline preparation caches pinned versions of the PDF, Word, QR, OpenCV and Tesseract tools. Gemini / OpenAI / Claude always require internet. The first Tesseract use for a language may still need internet to download its language data.'}</p>
     </div>
     <div class="card">
       <h3>${T('backup')}</h3>
@@ -876,14 +1493,28 @@ function renderSettings(){
 function setLang(l){ state.lang=l; saveState(); applyTheme(); renderApp(); }
 
 /* ---------- Backup / restore ---------- */
-function exportBackup(){
-  const data = JSON.stringify({...state, _exported:new Date().toISOString(), _by:state.username||"SkanNest"}, null, 2);
-  const blob = new Blob([data],{type:"application/json"});
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href=url; a.download=`skannest_backup_${Date.now()}.json`; a.click();
-  URL.revokeObjectURL(url);
-  toast(T('done'));
+async function exportBackup(){
+  // Backups contain the documents themselves, but never API keys.
+  // Media is converted back to portable data URLs so the JSON can be restored on another device.
+  try{
+    toast(T('processing'));
+    await _saveQueue;
+    const safeAI = {...(state.ai||{}), key:""};
+    const safeState = {...state, ai:safeAI, _exported:new Date().toISOString(), _by:state.username||"SkanNest"};
+    safeState.docs = [];
+    for(const d of state.docs||[]){
+      const copy={...d,pages:[]};
+      for(const p of d.pages||[]) copy.pages.push(await pageToDataUrl(p));
+      safeState.docs.push(copy);
+    }
+    const data = JSON.stringify(safeState, null, 2);
+    const blob = new Blob([data],{type:"application/json"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href=url; a.download=`skannest_backup_${Date.now()}.json`; a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    toast(T('done'));
+  }catch(e){ toast("⚠️ "+e.message); }
 }
 function importBackup(ev){
   const f = ev.target.files[0]; if(!f) return;
@@ -901,11 +1532,17 @@ function importBackup(ev){
   r.readAsText(f);
   ev.target.value="";
 }
-function doRestore(jsonStr){
+async function doRestore(jsonStr){
   try{
     const d = JSON.parse(jsonStr);
-    state = {...state, ...d};
-    migrate(); saveState(); applyTheme(); closeModal(); go('home');
+    // Backups intentionally never restore an API key.
+    const restoredAI = {...state.ai, ...(d.ai||{}), key:""};
+    state = {...state, ...d, ai:restoredAI, groups:Array.isArray(d.groups)?d.groups:[]};
+    migrate();
+    await migrateDocumentMedia();
+    await hydrateMediaUrls();
+    await persistStateNow();
+    applyTheme(); closeModal(); go('home');
     toast(T('restored'));
   }catch(e){ toast("⚠️ "+e.message); }
 }
@@ -917,9 +1554,19 @@ function confirmClearAll(){
       <button class="btn danger" onclick="doClearAll()">${T('confirm')}</button>
     </div>`);
 }
-function doClearAll(){
+async function doClearAll(){
+  // Factory reset: documents, media, secure API credentials, folder handle and app settings.
+  for(const url of mediaUrlCache.values()) URL.revokeObjectURL(url);
+  mediaUrlCache.clear();
+  await Store.mediaClear().catch(()=>{});
+  await Store.secretClear().catch(()=>{});
+  await Store.rawDel(DEVICE_FOLDER_KEY).catch(()=>{});
   Store.del(STORE_KEY);
-  state.docs=[]; saveState(); closeModal(); go('home'); toast(T('done'));
+  try{ localStorage.clear(); }catch(e){}
+  deviceFolderHandle=null;
+  state={...DEFAULT_STATE, docs:[], groups:[], ai:{...DEFAULT_STATE.ai,key:""}, storage:{mode:"browser",folderName:""}};
+  await persistStateNow();
+  applyTheme(); closeModal(); go('home'); toast(T('done'));
 }
 
 /* ---------- Onboarding ---------- */
@@ -1432,16 +2079,17 @@ function openSaveDoc(){
     </div>`);
 }
 
-function commitSaveDoc(){
+async function commitSaveDoc(){
   const name = document.getElementById("sdName").value.trim() || T('cat_general');
   const cat = document.getElementById("sdCat").value;
   const doc = {
     id:"d"+Date.now(), name, cat,
     pages:[...scanPages], ocr:pendingSave.ocr||"",
-    created:Date.now(), fav:false
+    created:Date.now(), fav:false, groupId:""
   };
   state.docs.unshift(doc);
-  saveState();
+  await saveState();
+  await maybeSyncDocumentToDevice(doc);
   scanPages=[]; lastCapturedRaw=null; renderPageStrip();
   closeModal();
   toast(T('saved_ok'));
@@ -1451,8 +2099,8 @@ function commitSaveDoc(){
 /* ---------- OCR: Free (Tesseract) or Pro (cloud vision) ---------- */
 function loadTesseract(){
   return loadScriptWithFallback([
-    "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js",
-    "https://unpkg.com/tesseract.js@5/dist/tesseract.min.js",
+    "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js",
+    "https://unpkg.com/tesseract.js@5.1.1/dist/tesseract.min.js",
     "https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.1/tesseract.min.js"
   ], ()=>!!window.Tesseract, "tessScript");
 }
@@ -1618,10 +2266,11 @@ async function exportPDF(doc){
   const pw=pdf.internal.pageSize.getWidth(), ph=pdf.internal.pageSize.getHeight();
   for(let i=0;i<doc.pages.length;i++){
     if(i>0) pdf.addPage();
-    const img = await loadImg(doc.pages[i]);
+    const pageUrl = pageSrc(doc.pages[i]) || await pageSrcAsync(doc.pages[i]);
+    const img = await loadImg(pageUrl);
     const ratio = Math.min(pw/img.width, ph/img.height);
     const w=img.width*ratio, h=img.height*ratio;
-    pdf.addImage(doc.pages[i], "JPEG", (pw-w)/2, (ph-h)/2, w, h);
+    pdf.addImage(img, "JPEG", (pw-w)/2, (ph-h)/2, w, h);
   }
   // footer with username on last page
   pdf.setFontSize(8); pdf.setTextColor(150);
@@ -1662,7 +2311,7 @@ async function exportWord(doc){
 /* ---------- Export images / share ---------- */
 async function exportImages(doc){
   for(let i=0;i<doc.pages.length;i++){
-    const a=document.createElement("a"); a.href=doc.pages[i]; a.download=`${sanitize(doc.name)}_${i+1}.jpg`; a.click();
+    const a=document.createElement("a"); a.href=pageSrc(doc.pages[i]) || await pageSrcAsync(doc.pages[i]); a.download=`${sanitize(doc.name)}_${i+1}.jpg`; a.click();
     await new Promise(r=>setTimeout(r,300));
   }
   toast(T('done'));
@@ -1677,9 +2326,10 @@ async function shareDoc(doc){
     const pw=pdf.internal.pageSize.getWidth(), ph=pdf.internal.pageSize.getHeight();
     for(let i=0;i<doc.pages.length;i++){
       if(i>0) pdf.addPage();
-      const img=await loadImg(doc.pages[i]);
+      const pageUrl=pageSrc(doc.pages[i]) || await pageSrcAsync(doc.pages[i]);
+      const img=await loadImg(pageUrl);
       const ratio=Math.min(pw/img.width, ph/img.height);
-      pdf.addImage(doc.pages[i],"JPEG",(pw-img.width*ratio)/2,(ph-img.height*ratio)/2,img.width*ratio,img.height*ratio);
+      pdf.addImage(img,"JPEG",(pw-img.width*ratio)/2,(ph-img.height*ratio)/2,img.width*ratio,img.height*ratio);
     }
     const blob = pdf.output("blob");
     const file = new File([blob], sanitize(doc.name)+".pdf", {type:"application/pdf"});
@@ -1698,43 +2348,117 @@ function sanitize(n){ return String(n||"doc").replace(/[^\w\u0590-\u05FF\u0600-\
 
 /* ============ DOCS list + viewer ============ */
 let docSearch = "";
+let docViewFilter="all";
+let docSelected=new Set();
+function groupName(id){ const g=(state.groups||[]).find(x=>x.id===id); return g?g.name:""; }
+function docMatchesFilter(d){
+  if(docViewFilter==="favorites") return !!d.fav;
+  if(docViewFilter==="signed") return !!d.signed;
+  if(docViewFilter==="ungrouped") return !d.groupId;
+  if(docViewFilter.startsWith("group:")) return d.groupId===docViewFilter.slice(6);
+  if(docViewFilter.startsWith("cat:")) return d.cat===docViewFilter.slice(4);
+  return true;
+}
 function renderDocs(){
-  const q = docSearch.toLowerCase();
-  const list = state.docs.filter(d=>!q || d.name.toLowerCase().includes(q) || (d.ocr||"").toLowerCase().includes(q) || T('cat_'+d.cat).toLowerCase().includes(q));
-  return `${topBar()}
-  <div class="screen active">
+  return `${topBar()}<div class="screen active">
     <button class="back-btn" onclick="go('home')">${isRTL()?'→':'←'} ${T('back')}</button>
-    <div class="row-between">
-      <h2 class="screen-title">${T('docs_title')}</h2>
-      ${state.docs.length>1?`<button class="icon-btn" onclick="openMerge()" title="${T('merge_docs')}">🔗</button>`:''}
-    </div>
+    <div class="row-between"><h2 class="screen-title">${T('docs_title')}</h2>${state.docs.length>1?`<button class="icon-btn" onclick="openMerge()" title="${T('merge_docs')}">🔗</button>`:''}</div>
     <p class="screen-sub">${T('docs_sub')}</p>
-    <div class="search-bar">
-      <span class="si">🔍</span>
-      <input type="search" placeholder="${T('search_docs')}" value="${esc(docSearch)}"
-        oninput="docSearch=this.value;document.getElementById('docList').innerHTML=renderDocListInner()">
+    <div class="library-actions">
+      <button class="btn secondary" onclick="document.getElementById('docImportFiles').click()">📥 ${state.lang==='he'?'העלה מסמכים':'Import documents'}</button>
+      <button class="btn secondary" onclick="openCreateGroup()">📁＋ ${state.lang==='he'?'קבוצה חדשה':'New group'}</button>
+      <button class="btn secondary" onclick="toggleSelectMode()">☑️ ${state.lang==='he'?'בחר מסמכים':'Select'}</button>
     </div>
-    <div id="docList">${renderDocListInner()}</div>
+    <input type="file" id="docImportFiles" accept="application/pdf,image/*" multiple class="hidden" onchange="openImportGroupChoice(event)">
+    ${renderLibraryFilters()}
+    ${renderCurrentGroupActions()}
+    <div class="search-bar"><span class="si">🔍</span><input type="search" placeholder="${T('search_docs')}" value="${esc(docSearch)}" oninput="docSearch=this.value;document.getElementById('docList').innerHTML=renderDocListInner()"></div>
+    <div id="docList">${renderDocListInner()}</div>${renderBulkBar()}
   </div>`;
 }
-function renderDocListInner(){
-  const q = docSearch.toLowerCase();
-  const list = state.docs.filter(d=>!q || d.name.toLowerCase().includes(q) || (d.ocr||"").toLowerCase().includes(q) || T('cat_'+d.cat).toLowerCase().includes(q));
-  if(!list.length) return `<div class="empty"><div class="e">📄</div><p>${T('no_docs')}</p><p style="font-size:13px">${docSearch?'':T('no_docs_d')}</p></div>`;
-  return list.map(d=>{
-    let pressTimer;
-    return `<div class="doc-item"
-      onclick="openDoc('${d.id}')"
-      oncontextmenu="event.preventDefault();editDoc('${d.id}')"
-      ontouchstart="docPressStart('${d.id}')" ontouchend="docPressEnd()">
-      <img class="doc-thumb" src="${d.pages[0]}" alt="">
-      <div class="doc-meta">
-        <div class="t">${d.fav?'⭐ ':''}${esc(d.name)}</div>
-        <div class="s">${fmtDate(d.created)} · ${d.pages.length} ${T('pages')} ${d.ocr?'· 🔤':''}</div>
-        <div style="margin-top:5px"><span class="chip gold">${T('cat_'+d.cat)}</span></div>
-      </div>
-    </div>`;
-  }).join("");
+function renderLibraryFilters(){
+  const primary=[['all',state.lang==='he'?'הכל':'All','📄'],['favorites',state.lang==='he'?'מועדפים':'Favorites','⭐'],['signed',T('signed_docs'),'✍️'],['ungrouped',state.lang==='he'?'ללא קבוצה אישית':'No personal group','📂']];
+  const groups=state.groups||[];
+  const cats=[['general',T('cat_general')],['invoice',T('cat_invoice')],['contract',T('cat_contract')],['id',T('cat_id')],['receipt',T('cat_receipt')],['other',T('cat_other')]];
+  const primaryHtml=primary.map(([id,n,ic])=>`<button class="${docViewFilter===id?'on':''}" onclick="setDocFilter('${id}')">${ic} ${esc(n)}</button>`).join('');
+  const groupHtml=groups.length?groups.map(g=>`<button class="${docViewFilter==='group:'+g.id?'on':''}" onclick="setDocFilter('group:${g.id}')">📁 ${esc(g.name)}</button>`).join(''):`<span style="color:var(--text-dim);font-size:12px">${state.lang==='he'?'אין עדיין קבוצות אישיות':'No personal groups yet'}</span>`;
+  const catHtml=cats.map(([id,n])=>`<button class="${docViewFilter==='cat:'+id?'on':''}" onclick="setDocFilter('cat:${id}')">🏷️ ${esc(n)}</button>`).join('');
+  return `<div class="doc-tabs">${primaryHtml}</div>
+    <div style="margin-top:10px"><div style="font-size:12px;color:var(--text-dim);margin-bottom:6px">${state.lang==='he'?'📁 קבוצות אישיות':'📁 Personal groups'}</div><div class="doc-tabs">${groupHtml}</div></div>
+    <div style="margin-top:10px"><div style="font-size:12px;color:var(--text-dim);margin-bottom:6px">${state.lang==='he'?'🏷️ קטגוריות':'🏷️ Categories'}</div><div class="doc-tabs">${catHtml}</div></div>`;
+}
+
+function renderCurrentGroupActions(){
+  if(!docViewFilter.startsWith("group:")) return "";
+  const gid=docViewFilter.slice(6), g=(state.groups||[]).find(x=>x.id===gid);
+  if(!g) return "";
+  return `<div class="btn-row" style="margin:8px 0 12px;flex-wrap:wrap"><button class="btn outline" onclick="renameGroup('${g.id}')">✏️ ${state.lang==='he'?'שנה שם קבוצה':'Rename group'}</button><button class="btn outline" onclick="confirmDeleteGroup('${g.id}')">🗑️ ${state.lang==='he'?'מחק קבוצה':'Delete group'}</button></div>`;
+}
+function renameGroup(gid){ const g=(state.groups||[]).find(x=>x.id===gid); if(!g)return; showModal(`<h3>✏️ ${state.lang==='he'?'שנה שם קבוצה':'Rename group'}</h3><input id="renameGroupName" type="text" value="${esc(g.name)}"><div class="btn-row"><button class="btn secondary" onclick="closeModal()">${T('cancel')}</button><button class="btn" onclick="saveGroupRename('${gid}')">${T('save')}</button></div>`); }
+async function saveGroupRename(gid){ const g=(state.groups||[]).find(x=>x.id===gid), n=(document.getElementById('renameGroupName').value||'').trim(); if(!g||!n)return; g.name=n; await saveState(); closeModal(); renderApp(); }
+function confirmDeleteGroup(gid){ const g=(state.groups||[]).find(x=>x.id===gid); if(!g)return; showModal(`<h3>🗑️ ${state.lang==='he'?'מחיקת קבוצה':'Delete group'}</h3><p>${state.lang==='he'?`הקבוצה <b>${esc(g.name)}</b> תימחק, אבל המסמכים שבתוכה יישארו ב״כל המסמכים״ ויעברו ל״ללא קבוצה״.`:`The group <b>${esc(g.name)}</b> will be deleted, but its documents will remain in All Documents and move to No group.`}</p><div class="btn-row"><button class="btn secondary" onclick="closeModal()">${T('cancel')}</button><button class="btn danger" onclick="deleteGroupOnly('${gid}')">${T('confirm')}</button></div>`); }
+async function deleteGroupOnly(gid){ for(const d of state.docs) if(d.groupId===gid)d.groupId=''; state.groups=(state.groups||[]).filter(g=>g.id!==gid); docViewFilter='all'; await saveState(); closeModal(); renderApp(); }
+function setDocFilter(f){docViewFilter=f;docSelected.clear();renderApp();}
+function toggleSelectMode(){ if(docSelected.size) docSelected.clear(); else { const first=filteredDocs()[0]; if(first) docSelected.add(first.id); } renderApp(); }
+function filteredDocs(){ const q=docSearch.toLowerCase(); return state.docs.filter(d=>docMatchesFilter(d)&&(!q||d.name.toLowerCase().includes(q)||(d.ocr||'').toLowerCase().includes(q)||T('cat_'+d.cat).toLowerCase().includes(q)||(groupName(d.groupId)||'').toLowerCase().includes(q)||(d.signed&&T('signed_docs').toLowerCase().includes(q)))); }
+function renderDocCards(list){return list.map(d=>`<div class="doc-item ${docSelected.has(d.id)?'selected':''}" onclick="docCardClick(event,'${d.id}')" oncontextmenu="event.preventDefault();editDoc('${d.id}')" ontouchstart="docPressStart('${d.id}')" ontouchend="docPressEnd()">
+  ${docSelected.size?`<input class="doc-check" type="checkbox" ${docSelected.has(d.id)?'checked':''} onclick="event.stopPropagation();toggleDocSelected('${d.id}')">`:''}
+  <img class="doc-thumb" src="${pageSrc(d.pages[0])}" alt=""><div class="doc-meta"><div class="t">${d.fav?'⭐ ':''}${d.signed?'✍️ ':''}${esc(d.name)}</div><div class="s">${fmtDate(d.created)} · ${d.pages.length} ${T('pages')} ${d.ocr?'· 🔤':''}</div><div style="margin-top:5px"><span class="chip gold">${d.signed?'✍️ '+T('signed_docs'):'🏷️ '+(state.lang==='he'?'קטגוריה: ':'Category: ')+T('cat_'+d.cat)}</span>${d.groupId?`<span class="chip">📁 ${state.lang==='he'?'קבוצה: ':'Group: '}${esc(groupName(d.groupId))}</span>`:''}</div></div>
+  <button class="icon-btn" style="flex:0 0 40px" onclick="event.stopPropagation();toggleFavorite('${d.id}')" title="Favorite">${d.fav?'★':'☆'}</button></div>`).join('');}
+function docCardClick(e,id){ if(docSelected.size){toggleDocSelected(id);} else openDoc(id); }
+function toggleDocSelected(id){docSelected.has(id)?docSelected.delete(id):docSelected.add(id);renderApp();}
+async function toggleFavorite(id){const d=getDoc(id);if(!d)return;d.fav=!d.fav;await saveState();renderApp();}
+function renderDocListInner(){const list=filteredDocs();if(!list.length)return `<div class="empty"><div class="e">📄</div><p>${T('no_docs')}</p><p style="font-size:13px">${docSearch?'':T('no_docs_d')}</p></div>`;return renderDocCards(list);}
+function renderBulkBar(){if(!docSelected.size)return '';return `<div class="bulkbar"><b>${docSelected.size} ${state.lang==='he'?'נבחרו':'selected'}</b><div class="btn-row"><button class="btn secondary" onclick="openMoveSelected()">📁 ${state.lang==='he'?'העבר לקבוצה':'Move to group'}</button><button class="btn secondary" onclick="bulkFavorite()">⭐ ${state.lang==='he'?'מועדפים':'Favorite'}</button><button class="btn secondary" onclick="docSelected.clear();renderApp()">✕</button></div></div>`;}
+async function bulkFavorite(){for(const id of docSelected){const d=getDoc(id);if(d)d.fav=true;}await saveState();docSelected.clear();renderApp();}
+function openCreateGroup(afterCreate){showModal(`<h3>📁 ${state.lang==='he'?'קבוצה חדשה':'New group'}</h3><label class="fld">${state.lang==='he'?'שם הקבוצה':'Group name'}</label><input id="newGroupName" type="text" autofocus><div class="btn-row"><button class="btn secondary" onclick="closeModal()">${T('cancel')}</button><button class="btn" onclick="createGroup(${afterCreate?'true':'false'})">${T('save')}</button></div>`);}
+async function createGroup(moveSelected=false){const n=(document.getElementById('newGroupName').value||'').trim();if(!n)return;const g={id:'g'+Date.now(),name:n,created:Date.now()};state.groups=state.groups||[];state.groups.push(g);if(moveSelected){for(const id of docSelected){const d=getDoc(id);if(d)d.groupId=g.id;}docSelected.clear();}await saveState();closeModal();renderApp();}
+function openMoveSelected(){const gs=state.groups||[];showModal(`<h3>📁 ${state.lang==='he'?'העבר מסמכים לקבוצה':'Move documents to group'}</h3><div style="max-height:45vh;overflow:auto"><button class="btn secondary" onclick="moveSelectedToGroup('')">📄 ${state.lang==='he'?'ללא קבוצה / כללי':'No group'}</button>${gs.map(g=>`<button class="btn secondary" style="margin-top:8px" onclick="moveSelectedToGroup('${g.id}')">📁 ${esc(g.name)}</button>`).join('')}</div><button class="btn outline" style="margin-top:12px" onclick="closeModal();openCreateGroup(true)">＋ ${state.lang==='he'?'צור קבוצה חדשה':'Create new group'}</button>`);}
+async function moveSelectedToGroup(gid){for(const id of docSelected){const d=getDoc(id);if(d)d.groupId=gid;}await saveState();docSelected.clear();closeModal();renderApp();}
+let pendingImportFiles=[];
+function openImportGroupChoice(ev){pendingImportFiles=[...(ev.target.files||[])];ev.target.value='';if(!pendingImportFiles.length)return;const gs=state.groups||[];showModal(`<h3>📥 ${state.lang==='he'?'לאיזו קבוצה להעלות?':'Import to which group?'}</h3><button class="btn secondary" onclick="importDocumentsToGroup('')">📄 ${state.lang==='he'?'כללי / ללא קבוצה':'General / no group'}</button>${gs.map(g=>`<button class="btn secondary" style="margin-top:8px" onclick="importDocumentsToGroup('${g.id}')">📁 ${esc(g.name)}</button>`).join('')}<button class="btn outline" style="margin-top:12px" onclick="createImportGroupPrompt()">＋ ${state.lang==='he'?'צור קבוצה חדשה':'Create new group'}</button>`);}
+function createImportGroupPrompt(){showModal(`<h3>📁 ${state.lang==='he'?'קבוצה חדשה':'New group'}</h3><input id="importGroupName" type="text" placeholder="${state.lang==='he'?'שם הקבוצה':'Group name'}"><div class="btn-row"><button class="btn secondary" onclick="closeModal()">${T('cancel')}</button><button class="btn" onclick="createGroupAndImport()">${T('save')}</button></div>`);}
+async function createGroupAndImport(){const n=(document.getElementById('importGroupName').value||'').trim();if(!n)return;const g={id:'g'+Date.now(),name:n,created:Date.now()};state.groups=state.groups||[];state.groups.push(g);await importDocumentsToGroup(g.id);}
+let pendingImportGroupId="";
+function continueLargeImport(gid){ closeModal(); runDocumentImport(gid); }
+async function importDocumentsToGroup(gid){
+  // Inspect PDFs first so a very large import is never started silently.
+  try{
+    let totalPages=0;
+    for(const f of pendingImportFiles){
+      if(f.type==='application/pdf'){
+        await loadPdfJs(); const pdf=await window.pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise; totalPages+=pdf.numPages;
+      }else totalPages++;
+    }
+    if(totalPages>50){
+      showModal(`<h3>📚 ${state.lang==='he'?'ייבוא מסמך גדול':'Large document import'}</h3><p>${state.lang==='he'?`נבחרו בערך <b>${totalPages}</b> עמודים. הייבוא עלול לקחת זמן ולצרוך זיכרון, במיוחד בטלפון. האם להמשיך?`:`About <b>${totalPages}</b> pages were selected. Import may take time and memory, especially on mobile. Continue?`}</p><div class="btn-row"><button class="btn secondary" onclick="pendingImportFiles=[];closeModal()">${T('cancel')}</button><button class="btn" onclick="continueLargeImport('${gid}')">${T('confirm')}</button></div>`); return;
+    }
+    await runDocumentImport(gid,totalPages);
+  }catch(e){ toast('⚠️ '+e.message); }
+}
+async function runDocumentImport(gid,totalPages=0){
+  closeModal(); let count=0,donePages=0;
+  try{
+    if(!totalPages){ for(const f of pendingImportFiles) totalPages += f.type==='application/pdf' ? 1 : 1; }
+    for(const f of pendingImportFiles){
+      let pages=[];
+      if(f.type==='application/pdf'){
+        await loadPdfJs(); const pdf=await window.pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;
+        for(let n=1;n<=pdf.numPages;n++){
+          toast(state.lang==='he'?`מייבא עמוד ${n} מתוך ${pdf.numPages} — ${f.name}`:`Importing page ${n} of ${pdf.numPages} — ${f.name}`);
+          const pg=await pdf.getPage(n),vp=pg.getViewport({scale:2}),c=document.createElement('canvas'); c.width=vp.width;c.height=vp.height;
+          await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise; pages.push(c.toDataURL('image/jpeg',.92)); donePages++;
+        }
+      }else if(f.type.startsWith('image/')){
+        const objectUrl=URL.createObjectURL(f);
+        try{ const img=await loadImg(objectUrl),c=document.createElement('canvas'); c.width=img.naturalWidth;c.height=img.naturalHeight;c.getContext('2d').drawImage(img,0,0);pages=[c.toDataURL('image/jpeg',.92)]; }
+        finally{ URL.revokeObjectURL(objectUrl); }
+        donePages++;
+      }
+      if(pages.length){ const d={id:'d'+Date.now()+Math.random().toString(36).slice(2,5),name:(f.name||'Document').replace(/\.[^.]+$/,''),cat:'other',pages,ocr:'',created:Date.now(),fav:false,groupId:gid||''};state.docs.unshift(d);count++; }
+    }
+    await saveState(); pendingImportFiles=[]; renderApp(); toast((state.lang==='he'?'✓ הועלו ':'✓ Imported ')+count);
+  }catch(e){ toast('⚠️ '+e.message); }
 }
 let _pressTimer;
 function docPressStart(id){ _pressTimer=setTimeout(()=>editDoc(id),550); }
@@ -1762,14 +2486,16 @@ function renderDocView(id){
     <div class="btn-row" style="flex-wrap:wrap">
       <button class="btn secondary" onclick='shareDoc(getDoc("${d.id}"))'>📤 ${T('share')}</button>
       <button class="btn secondary" onclick='exportImages(getDoc("${d.id}"))'>🖼️ ${T('export_img')}</button>
+      <button class="btn secondary" onclick='saveSelectedDocToDevice(getDoc("${d.id}"))'>💾 ${state.lang==='he'?'שמור במכשיר':'Save to device'}</button>
     </div>
     <div class="btn-row" style="flex-wrap:wrap">
+      <button class="btn outline" onclick="fsOpenDocEditor('${d.id}')">✍️ ${T('fill_open_editor')}</button>
       <button class="btn outline" onclick="openSignPad('${d.id}')">✍️ ${T('sign')}</button>
       <button class="btn outline" onclick="addTextToDoc('${d.id}')">🔤 ${T('enter_text')}</button>
     </div>
     ${d.ocr?`<div class="card" style="margin-top:16px"><h3>${T('ocr_text')} <button class="help-link" onclick='copyText(getDoc("${d.id}").ocr)'>📋</button> <button class="help-link" onclick="translateDoc('${d.id}')">🌐 ${T('translate')}</button></h3><div style="white-space:pre-wrap;font-size:14px;line-height:1.7;max-height:200px;overflow:auto;color:var(--text-dim)">${esc(d.ocr)}</div></div>`:`<button class="btn secondary" style="margin-top:16px" onclick="ocrExistingDoc('${d.id}')">🔤 ${T('run_ocr')}</button>`}
     <div style="margin-top:18px">
-      ${d.pages.map((p,i)=>`<div style="position:relative;margin-bottom:12px"><img src="${p}" style="width:100%;border-radius:12px;border:1px solid var(--border)"><button class="icon-btn" style="position:absolute;top:8px;inset-inline-end:8px;background:rgba(0,0,0,.6)" onclick="delDocPage('${d.id}',${i})">🗑️</button></div>`).join("")}
+      ${d.pages.map((p,i)=>`<div style="position:relative;margin-bottom:12px"><img src="${pageSrc(p)}" style="width:100%;border-radius:12px;border:1px solid var(--border)"><button class="icon-btn" style="position:absolute;top:8px;inset-inline-end:8px;background:rgba(0,0,0,.6)" onclick="delDocPage('${d.id}',${i})">🗑️</button></div>`).join("")}
     </div>
     <button class="btn danger" style="margin-top:10px" onclick="confirmDelDoc('${d.id}')">🗑️ ${T('delete')}</button>
   </div>`;
@@ -1784,32 +2510,34 @@ function editDoc(id){
     <input type="text" id="edName" value="${esc(d.name)}">
     <label class="fld">${T('doc_cat')}</label>
     <select id="edCat">${cats.map(([id2,n])=>`<option value="${id2}" ${d.cat===id2?'selected':''}>${n}</option>`).join("")}</select>
-    <label style="display:flex;align-items:center;gap:8px;margin-top:14px"><input type="checkbox" id="edFav" ${d.fav?'checked':''} style="width:auto"> ⭐ ${T('open_doc')}</label>
+    <label class="fld">${state.lang==='he'?'קבוצה':'Group'}</label><select id="edGroup"><option value="">${state.lang==='he'?'ללא קבוצה':'No group'}</option>${(state.groups||[]).map(g=>`<option value="${g.id}" ${d.groupId===g.id?'selected':''}>${esc(g.name)}</option>`).join('')}</select>
+    <label style="display:flex;align-items:center;gap:8px;margin-top:14px"><input type="checkbox" id="edFav" ${d.fav?'checked':''} style="width:auto"> ⭐ ${state.lang==='he'?'מועדף':'Favorite'}</label>
     <div class="btn-row" style="margin-top:16px">
       <button class="btn danger" onclick="confirmDelDoc('${d.id}')">${T('delete')}</button>
       <button class="btn" onclick="saveDocEdit('${d.id}')">${T('save')}</button>
     </div>`);
 }
-function saveDocEdit(id){
+async function saveDocEdit(id){
   const d=getDoc(id); if(!d) return;
   d.name=document.getElementById("edName").value.trim()||d.name;
   d.cat=document.getElementById("edCat").value;
+  d.groupId=document.getElementById("edGroup").value;
   d.fav=document.getElementById("edFav").checked;
-  saveState(); closeModal(); renderApp();
+  await saveState(); await maybeSyncDocumentToDevice(d); closeModal(); renderApp();
 }
 function confirmDelDoc(id){
   showModal(`<h3 style="color:var(--danger)">${T('del_doc_q')}</h3><p style="color:var(--text-dim)">${T('del_doc_d')}</p>
     <div class="btn-row"><button class="btn secondary" onclick="closeModal()">${T('cancel')}</button>
     <button class="btn danger" onclick="doDelDoc('${id}')">${T('confirm')}</button></div>`);
 }
-function doDelDoc(id){ state.docs=state.docs.filter(x=>x.id!==id); saveState(); closeModal(); go('docs'); toast(T('done')); }
-function delDocPage(id,i){
+async function doDelDoc(id){ state.docs=state.docs.filter(x=>x.id!==id); await saveState(); closeModal(); go('docs'); toast(T('done')); }
+async function delDocPage(id,i){
   const d=getDoc(id); if(!d||d.pages.length<=1) { toast("⚠️ 1"); return; }
-  d.pages.splice(i,1); saveState(); renderApp();
+  d.pages.splice(i,1); await saveState(); await maybeSyncDocumentToDevice(d); renderApp();
 }
 async function ocrExistingDoc(id){
   const d=getDoc(id); if(!d) return;
-  scanPages=[...d.pages]; // reuse ocr pipeline
+  scanPages=await Promise.all(d.pages.map(async p=>pageSrc(p) || await pageSrcAsync(p))); // reusable display URLs
   pendingSave={ocr:""};
   toast(T('ocr_running'));
   // inline mini-run
@@ -1818,9 +2546,9 @@ async function ocrExistingDoc(id){
     if(state.ai.provider==="tesseract"||!state.ai.key){
       await loadTesseract();
       const lc = state.lang==='ar'?'ara':state.lang==='ru'?'rus':state.lang==='es'?'spa':'heb+eng';
-      for(const p of d.pages){ const prepped=await preprocessForOCR(p); const r=await window.Tesseract.recognize(prepped,lc); text+=r.data.text+"\n\n"; }
-    } else { for(const p of d.pages){ text+=await cloudOCR(p)+"\n\n"; } }
-    d.ocr=text.trim(); saveState(); renderApp(); toast(T('ocr_done'));
+      for(const p of d.pages){ const prepped=await preprocessForOCR(pageSrc(p) || await pageSrcAsync(p)); const r=await window.Tesseract.recognize(prepped,lc); text+=r.data.text+"\n\n"; }
+    } else { for(const p of d.pages){ text+=await cloudOCR(await pageToDataUrl(p))+"\n\n"; } }
+    d.ocr=text.trim(); await saveState(); await maybeSyncDocumentToDevice(d); renderApp(); toast(T('ocr_done'));
     if((state.ai.provider==="tesseract"||!state.ai.key) && looksLikeGibberish(d.ocr)) toast(T('ocr_weak'));
   }catch(e){ toast("⚠️ "+e.message); }
 }
@@ -1872,24 +2600,44 @@ function openMerge(){
     <div style="max-height:50vh;overflow:auto">
       ${state.docs.map(d=>`<label style="display:flex;align-items:center;gap:10px;padding:8px;border-bottom:1px solid var(--border)">
         <input type="checkbox" value="${d.id}" class="mergeChk" style="width:auto">
-        <img src="${d.pages[0]}" style="width:34px;height:44px;object-fit:cover;border-radius:6px">
+        <img src="${pageSrc(d.pages[0])}" style="width:34px;height:44px;object-fit:cover;border-radius:6px">
         <span style="flex:1">${esc(d.name)}</span></label>`).join("")}
     </div>
     <div class="btn-row" style="margin-top:14px"><button class="btn secondary" onclick="closeModal()">${T('cancel')}</button>
     <button class="btn" onclick="doMerge()">${T('confirm')}</button></div>`);
 }
-function doMerge(){
+async function doMerge(){
   const ids=[...document.querySelectorAll(".mergeChk:checked")].map(c=>c.value);
   if(ids.length<2){ toast("⚠️ 2+"); return; }
   const chosen = ids.map(id=>getDoc(id));
   const merged = { id:"d"+Date.now(), name:chosen.map(d=>d.name).join(" + ").slice(0,60), cat:chosen[0].cat,
-    pages:chosen.flatMap(d=>d.pages), ocr:chosen.map(d=>d.ocr).filter(Boolean).join("\n\n"), created:Date.now(), fav:false };
-  state.docs.unshift(merged); saveState(); closeModal(); go('docs'); toast(T('done'));
+    pages:chosen.flatMap(d=>d.pages), ocr:chosen.map(d=>d.ocr).filter(Boolean).join("\n\n"), created:Date.now(), fav:false, groupId:"" };
+  state.docs.unshift(merged); await saveState(); closeModal(); go('docs'); toast(T('done'));
 }
 
 /* ---------- Signature pad (Fill & Sign) ---------- */
 let sigCtx, sigDrawing=false;
+let sigInkColor="#003399"; // default: dark official blue ink
 let _sigDataUrl=null, _sigPageIdx=0;
+const SIGN_INK_COLORS=["#003399","#000000","#1a56db","#c0392b","#0a7d33","#8a2be2","#d4af37"];
+function signatureColorDots(active, handler){
+  return `<div class="color-dots" style="margin:6px 0 10px;justify-content:center">${SIGN_INK_COLORS.map(c=>`<div class="color-dot ${active===c?'on':''}" style="background:${c}" onclick="${handler}('${c}')" title="${c}"></div>`).join("")}</div>`;
+}
+function recolorSignatureCanvas(c,color){
+  if(!c) return;
+  const ctx=c.getContext("2d");
+  ctx.save(); ctx.globalCompositeOperation="source-in"; ctx.fillStyle=color; ctx.fillRect(0,0,c.width,c.height); ctx.restore();
+  ctx.strokeStyle=color;
+}
+function setSigInkColor(color){
+  sigInkColor=color;
+  const c=document.getElementById("sigPad");
+  if(c){ c.dataset.inkColor=color; recolorSignatureCanvas(c,color); }
+  document.querySelectorAll("#sigInkColors .color-dot").forEach(el=>el.classList.toggle("on",el.style.backgroundColor===hexToRgbCss(color)));
+}
+function hexToRgbCss(hex){
+  const h=hex.replace('#',''); const n=parseInt(h,16); return `rgb(${(n>>16)&255}, ${(n>>8)&255}, ${n&255})`;
+}
 function openSignPad(id){
   const d=getDoc(id); if(!d) return;
   _sigPageIdx = d.pages.length-1;
@@ -1898,7 +2646,8 @@ function openSignPad(id){
     : "";
   showModal(`<h3>✍️ ${T('add_signature')}</h3>
     <p style="color:var(--text-dim);font-size:13px;margin-bottom:8px">${T('sig_step1')}</p>
-    <canvas id="sigPad" width="380" height="160"></canvas>
+    <canvas id="sigPad" data-ink-color="${sigInkColor}" width="380" height="160"></canvas>
+    <label class="fld">${T('sig_color')}</label><div id="sigInkColors">${signatureColorDots(sigInkColor,'setSigInkColor')}</div>
     ${pageOpts}
     <div class="btn-row" style="margin-top:10px">
       <button class="btn secondary" onclick="clearSig()">${T('clear_sig')}</button>
@@ -1910,7 +2659,7 @@ function initSigPad(){
   const c=document.getElementById("sigPad"); if(!c) return;
   const rect=c.getBoundingClientRect(); c.width=rect.width||360; c.height=160;
   sigCtx=c.getContext("2d");
-  sigCtx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--gold').trim()||'#d4af37';
+  sigCtx.strokeStyle=c.dataset.inkColor||sigInkColor||'#003399';
   sigCtx.lineWidth=2.8; sigCtx.lineCap="round"; sigCtx.lineJoin="round";
   const pos=e=>{ const r=c.getBoundingClientRect(); const t=e.touches?e.touches[0]:e; return {x:t.clientX-r.left,y:t.clientY-r.top}; };
   const start=e=>{ sigDrawing=true; const p=pos(e); sigCtx.beginPath(); sigCtx.moveTo(p.x,p.y); e.preventDefault(); };
@@ -1932,7 +2681,7 @@ function goPlaceSig(id){
   showModal(`<h3>✍️ ${T('sig_step2')}</h3>
     <p style="color:var(--text-dim);font-size:13px;margin-bottom:8px">${T('sig_tap_hint')}</p>
     <div style="position:relative;display:inline-block;width:100%">
-      <img id="sigPreview" src="${d.pages[_sigPageIdx]}" style="width:100%;border-radius:10px;border:1px solid var(--border);display:block" onclick="placeSigAt(event,'${id}')">
+      <img id="sigPreview" src="${pageSrc(d.pages[_sigPageIdx])}" style="width:100%;border-radius:10px;border:1px solid var(--border);display:block" onclick="placeSigAt(event,'${id}')">
       <img id="sigGhost" src="${_sigDataUrl}" style="position:absolute;width:30%;pointer-events:none;opacity:.9;display:none">
     </div>
     <label class="fld">${T('sig_size')}</label>
@@ -1968,7 +2717,7 @@ function moveSigGhostSize(){
 async function confirmSig(id){
   if(!_sigPos){ toast(T('sig_tap_hint')); return; }
   const d=getDoc(id); if(!d) return;
-  const img=await loadImg(d.pages[_sigPageIdx]);
+  const img=await loadImg(pageSrc(d.pages[_sigPageIdx]));
   const c=document.createElement("canvas"); c.width=img.width; c.height=img.height;
   const ctx=c.getContext("2d"); ctx.drawImage(img,0,0);
   const sig=await loadImg(_sigDataUrl);
@@ -1977,7 +2726,7 @@ async function confirmSig(id){
   const x=_sigPos.xPct*img.width - sw/2, y=_sigPos.yPct*img.height - sh/2;
   ctx.drawImage(sig, Math.max(0,x), Math.max(0,y), sw, sh);
   d.pages[_sigPageIdx]=c.toDataURL("image/jpeg",0.92);
-  saveState(); _sigPos=null; _sigDataUrl=null; closeModal(); renderApp(); toast(T('done'));
+  await saveState(); _sigPos=null; _sigDataUrl=null; closeModal(); renderApp(); toast(T('done'));
 }
 function addTextToDoc(id){
   showModal(`<h3>🔤 ${T('enter_text')}</h3>
@@ -1988,14 +2737,14 @@ function addTextToDoc(id){
 async function applyText(id){
   const d=getDoc(id); if(!d) return;
   const txt=document.getElementById("stampText").value.trim(); if(!txt) return;
-  const img=await loadImg(d.pages[d.pages.length-1]);
+  const img=await loadImg(pageSrc(d.pages[d.pages.length-1]));
   const c=document.createElement("canvas"); c.width=img.width; c.height=img.height;
   const ctx=c.getContext("2d"); ctx.drawImage(img,0,0);
   ctx.font=`bold ${Math.round(img.width*0.045)}px sans-serif`;
   ctx.fillStyle="#d4af37"; ctx.strokeStyle="#000"; ctx.lineWidth=2;
   ctx.strokeText(txt, img.width*0.06, img.height*0.1); ctx.fillText(txt, img.width*0.06, img.height*0.1);
   d.pages[d.pages.length-1]=c.toDataURL("image/jpeg",0.9);
-  saveState(); closeModal(); renderApp(); toast(T('done'));
+  await saveState(); closeModal(); renderApp(); toast(T('done'));
 }
 
 /* ============ QR / BARCODE scanner ============ */
@@ -2011,6 +2760,8 @@ function renderQR(){
       <div class="cam-hint" id="qrHint"></div>
     </div>
     <button class="btn" style="margin-top:14px" onclick="startQR()">🔳 ${T('qr_start')}</button>
+    <button class="btn secondary" style="margin-top:10px" onclick="document.getElementById('qrImageFile').click()">🖼️ ${T('qr_upload')}</button>
+    <input type="file" id="qrImageFile" accept="image/*" class="hidden" onchange="scanQRImage(event)">
     <div id="qrResult"></div>
   </div>`;
 }
@@ -2050,6 +2801,49 @@ async function startQR(){
     handleCamError(e, "qrResult");
   }
 }
+async function scanQRImage(ev){
+  const file=ev.target.files && ev.target.files[0];
+  ev.target.value="";
+  if(!file) return;
+  stopQR();
+  const resultEl=document.getElementById("qrResult");
+  if(resultEl) resultEl.innerHTML=`<div class="qr-result">${T('processing')}</div>`;
+  let url=null;
+  try{
+    let value="", format="";
+    if("BarcodeDetector" in window){
+      try{
+        const fmts=await BarcodeDetector.getSupportedFormats();
+        const want=["qr_code","ean_13","ean_8","code_128","code_39","upc_a","upc_e","itf","codabar"].filter(f=>fmts.includes(f));
+        const detector=new BarcodeDetector({formats:want.length?want:["qr_code"]});
+        const bitmap=await createImageBitmap(file);
+        const codes=await detector.detect(bitmap);
+        if(bitmap.close) bitmap.close();
+        if(codes.length){ value=codes[0].rawValue||""; format=codes[0].format||""; }
+      }catch(e){}
+    }
+    if(!value){
+      await loadZXing();
+      const reader=new window.ZXing.BrowserMultiFormatReader();
+      url=URL.createObjectURL(file);
+      const img=document.createElement("img");
+      img.src=url;
+      await new Promise((res,rej)=>{ img.onload=res; img.onerror=rej; });
+      let decoded=null;
+      if(typeof reader.decodeFromImageElement==='function') decoded=await reader.decodeFromImageElement(img);
+      else if(typeof reader.decodeFromImageUrl==='function') decoded=await reader.decodeFromImageUrl(url);
+      if(decoded){ value=decoded.getText?decoded.getText():String(decoded.text||""); format=decoded.getBarcodeFormat?String(decoded.getBarcodeFormat()):""; }
+      try{ reader.reset(); }catch(e){}
+    }
+    if(!value) throw new Error(state.lang==='he'?'לא נמצא QR או ברקוד בתמונה':'No QR code or barcode was found in the image');
+    onQRFound(value,format);
+  }catch(e){
+    if(resultEl) resultEl.innerHTML=`<div class="qr-result" style="border-color:var(--danger)">⚠️ ${esc(e.message||String(e))}</div>`;
+  }finally{
+    if(url) URL.revokeObjectURL(url);
+  }
+}
+
 function stopQR(){
   if(qrLoopId){ cancelAnimationFrame(qrLoopId); qrLoopId=null; }
   if(qrStream){ qrStream.getTracks().forEach(t=>t.stop()); qrStream=null; }
@@ -2097,13 +2891,21 @@ let fsColor="#1a56db"; // default ink blue
 let fsSelected=null;   // {page, idx}
 let fsPlacing=null;    // {page, idx} — item currently in placement/sizing mode
 let fsSigDataUrl=null;  // reusable signature (handwritten or typed)
+let fsSourceName="";      // original filename/document name
+let fsSourceDocId=null;   // source document, when opened from My Documents
+let fsSourceCat="other";
+let fsSourceOcr="";
+let fsSavedDocId=null;    // existing signed document to update on re-save
 
 function loadPdfJs(){
   return loadScriptWithFallback([
     "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js",
     "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"
   ], ()=>!!(window.pdfjsLib), "pdfjsScript").then(()=>{
-    if(window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+    if(window.pdfjsLib){
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+      cacheSuccessfulExternal(window.pdfjsLib.GlobalWorkerOptions.workerSrc);
+    }
     return true;
   });
 }
@@ -2158,6 +2960,7 @@ function renderFillSign(){
       <input type="file" id="fsFile2" accept="application/pdf,image/*" class="hidden" onchange="fsHandleUpload(event)">
       <button class="btn" onclick="fsExport()">⬇️ ${T('export_pdf')}</button>
     </div>
+    <button class="btn secondary" style="margin-top:10px" onclick="fsSaveToMyDocs()">💾 ${T('fill_save_docs')}</button>
     <button class="btn secondary" style="margin-top:10px" onclick="fsShare()">📤 ${T('share')}</button>`}
   </div>
   ${placing ? fsPlacementBar(placing, colors) : ''}`;
@@ -2192,6 +2995,11 @@ function fsPlacementBar(a, colors){
 
 async function fsHandleUpload(ev){
   const f=ev.target.files[0]; if(!f) return;
+  const wasEmpty = fsPages.length===0;
+  if(wasEmpty){
+    fsSourceName=(f.name||"").replace(/\.[^.]+$/,"") || (state.lang==='he'?'מסמך':'Document');
+    fsSourceDocId=null; fsSourceCat="other"; fsSourceOcr=""; fsSavedDocId=null;
+  }
   ev.target.value="";
   toast(T('processing'));
   try{
@@ -2222,16 +3030,27 @@ function fsFromDoc(){
   showModal(`<h3>📄 ${T('fill_from_docs')}</h3>
     <div style="max-height:56vh;overflow:auto">
       ${state.docs.map(d=>`<div class="doc-item" onclick="fsLoadDoc('${d.id}')">
-        <img class="doc-thumb" src="${d.pages[0]}"><div class="doc-meta"><div class="t">${esc(d.name)}</div><div class="s">${d.pages.length} ${T('pages')}</div></div></div>`).join("")}
+        <img class="doc-thumb" src="${pageSrc(d.pages[0])}"><div class="doc-meta"><div class="t">${esc(d.name)}</div><div class="s">${d.pages.length} ${T('pages')}</div></div></div>`).join("")}
     </div>
     <button class="btn secondary" style="margin-top:10px" onclick="closeModal()">${T('cancel')}</button>`);
 }
+async function fsOpenDocEditor(id){
+  fsPages=[]; fsHistory=[]; fsSelected=null; fsPlacing=null; fsSigDataUrl=null;
+  currentScreen="fillsign";
+  await fsLoadDoc(id);
+  window.scrollTo(0,0);
+}
+
 async function fsLoadDoc(id){
   const d=getDoc(id); if(!d) return;
+  fsPages=[]; fsHistory=[]; fsSelected=null; fsPlacing=null;
+  fsSourceName=d.name||""; fsSourceDocId=d.id; fsSourceCat=d.cat||"other"; fsSourceOcr=d.ocr||"";
+  fsSavedDocId=d.signed ? d.id : null;
   closeModal(); toast(T('processing'));
   for(const p of d.pages){
-    const img=await loadImg(p);
-    fsPages.push({url:p, w:img.naturalWidth, h:img.naturalHeight, annos:[]});
+    const pageUrl=pageSrc(p) || await pageSrcAsync(p);
+    const img=await loadImg(pageUrl);
+    fsPages.push({url:pageUrl, w:img.naturalWidth, h:img.naturalHeight, annos:[]});
   }
   renderApp(); setTimeout(fsRenderAllAnnos,60);
 }
@@ -2416,6 +3235,7 @@ function fsSaveText(pi,ai){
 
 /* signature: handwritten OR typed */
 let _fsSignTarget=null;
+let fsSigColor="#1a56db"; // signature ink color, independent from text color
 function openFsSignature(pi,xPct,yPct){
   _fsSignTarget={pi,xPct,yPct};
   showModal(`<h3>✍️ ${T('add_signature')}</h3>
@@ -2423,12 +3243,14 @@ function openFsSignature(pi,xPct,yPct){
       <button class="on" id="segDraw" onclick="fsSigMode('draw')">✍️ ${T('sig_draw')}</button>
       <button id="segType" onclick="fsSigMode('type')">⌨️ ${T('sig_type')}</button>
     </div>
+    <label class="fld">${T('sig_color')}</label>
+    <div id="fsSigInkColors">${signatureColorDots(fsSigColor,'setFsSigColor')}</div>
     <div id="fsSigDraw">
-      <canvas id="sigPad" width="380" height="150"></canvas>
+      <canvas id="sigPad" data-ink-color="${fsSigColor}" width="380" height="150"></canvas>
     </div>
     <div id="fsSigType" class="hidden">
       <input type="text" id="fsSigText" placeholder="${T('sig_your_name')}" oninput="fsSigPreview()" style="font-size:20px">
-      <div id="fsSigPreview" class="sig-font" style="font-size:34px;text-align:center;padding:14px;color:${fsColor}"></div>
+      <div id="fsSigPreview" class="sig-font" style="font-size:34px;text-align:center;padding:14px;color:${fsSigColor}"></div>
     </div>
     <div class="btn-row" style="margin-top:10px">
       <button class="btn secondary" onclick="clearSig()">${T('clear_sig')}</button>
@@ -2449,6 +3271,13 @@ function fsSigPreview(){
   const v=document.getElementById("fsSigText").value;
   document.getElementById("fsSigPreview").textContent=v;
 }
+function setFsSigColor(color){
+  fsSigColor=color;
+  const c=document.getElementById("sigPad");
+  if(c){ c.dataset.inkColor=color; recolorSignatureCanvas(c,color); }
+  const prev=document.getElementById("fsSigPreview"); if(prev) prev.style.color=color;
+  document.querySelectorAll("#fsSigInkColors .color-dot").forEach(el=>el.classList.toggle("on",el.style.backgroundColor===hexToRgbCss(color)));
+}
 async function fsApplySignature(){
   let url=null;
   if(_fsSigMode==="draw"){
@@ -2463,7 +3292,7 @@ async function fsApplySignature(){
     const c=document.createElement("canvas"); c.width=600; c.height=200;
     const ctx=c.getContext("2d");
     ctx.font="72px 'Brush Script MT','Segoe Script',cursive";
-    ctx.fillStyle=fsColor; ctx.textBaseline="middle"; ctx.textAlign="center";
+    ctx.fillStyle=fsSigColor; ctx.textBaseline="middle"; ctx.textAlign="center";
     ctx.fillText(txt, c.width/2, c.height/2);
     url=c.toDataURL("image/png");
   }
@@ -2475,6 +3304,107 @@ async function fsApplySignature(){
   const idx=fsPages[t.pi].annos.length-1;
   closeModal();
   fsEnterPlacing(t.pi, idx);
+}
+
+function fsHasSignature(){
+  return fsPages.some(p=>(p.annos||[]).some(a=>a.type==="sign"));
+}
+function canvasToJpegBlob(c, quality=0.92){
+  return new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(new Error("Could not create image")),"image/jpeg",quality));
+}
+async function storeBlobAsMediaRef(blob){
+  if(!Store.mediaAvailable()) return blobToDataUrl(blob);
+  const id=newMediaId();
+  await Store.mediaPut(id,blob);
+  const ref="media:"+id;
+  mediaUrlCache.set(ref,URL.createObjectURL(blob));
+  return ref;
+}
+function fsSignedName(){
+  let base=(fsSourceName||"").trim();
+  if(!base) base=state.lang==='he'?"מסמך":"Document";
+  // Avoid stacking the suffix every time an already-signed document is reopened.
+  base=base.replace(/\s*[-–—]?\s*(חתום|Signed)\s*$/i,"").trim();
+  return state.lang==='he' ? `${base} - חתום` : `${base} - Signed`;
+}
+function fsUniqueDocName(base, excludeId=null){
+  base=(base||'').trim() || (state.lang==='he'?'מסמך':'Document');
+  const exists=name=>state.docs.some(d=>d.id!==excludeId && (d.name||'').trim().toLowerCase()===name.trim().toLowerCase());
+  if(!exists(base)) return base;
+  let n=1, candidate;
+  do{ candidate=`${base} (${n++})`; }while(exists(candidate));
+  return candidate;
+}
+let fsConflictResolver=null;
+function fsResolveSaveConflict(action){
+  const input=document.getElementById('fsConflictName');
+  const name=(input&&input.value||'').trim();
+  const resolve=fsConflictResolver; fsConflictResolver=null;
+  closeModal();
+  if(resolve) resolve({action,name});
+}
+function fsAskSaveConflict(existing, proposed){
+  return new Promise(resolve=>{
+    fsConflictResolver=resolve;
+    const suggested=fsUniqueDocName(proposed, existing?existing.id:null);
+    showModal(`<h3>⚠️ ${state.lang==='he'?'מסמך בשם הזה כבר קיים':'A document with this name already exists'}</h3>
+      <p style="color:var(--text-dim);line-height:1.6">${state.lang==='he'?'בחר אם להחליף את המסמך הקיים או לשמור את הגרסה הנוכחית כעותק חדש. המסמך הישן לא יימחק אלא אם תבחר להחליף אותו.':'Choose whether to replace the existing document or save the current version as a new copy. The old document will remain unless you choose Replace.'}</p>
+      <label class="fld">${state.lang==='he'?'שם לעותק החדש':'Name for new copy'}</label>
+      <input id="fsConflictName" class="inp" value="${esc(suggested)}">
+      <button class="btn" style="margin-top:12px" onclick="fsResolveSaveConflict('copy')">➕ ${state.lang==='he'?'שמור עותק חדש':'Save new copy'}</button>
+      <button class="btn secondary" style="margin-top:8px" onclick="fsResolveSaveConflict('replace')">♻️ ${state.lang==='he'?'החלף את הקיים':'Replace existing'}</button>
+      <button class="btn secondary" style="margin-top:8px" onclick="fsResolveSaveConflict('cancel')">${T('cancel')}</button>`);
+  });
+}
+
+async function fsSaveToMyDocs(silent=false){
+  if(!fsPages.length) return null;
+  if(fsPlacing) fsConfirmPlace();
+  toast(T('processing'));
+  try{
+    const refs=[];
+    for(const pg of fsPages){
+      const c=await fsRenderPageToCanvas(pg);
+      refs.push(await storeBlobAsMediaRef(await canvasToJpegBlob(c,0.92)));
+    }
+    let doc = fsSavedDocId ? getDoc(fsSavedDocId) : null;
+    const hadExisting=!!doc;
+    const isSigned = fsHasSignature() || !!(doc && doc.signed);
+    let desiredName=isSigned?fsSignedName():(fsSourceName|| (state.lang==='he'?"מסמך מלא":"Filled document"));
+
+    // Re-saving a document that already exists must never silently destroy the previous version.
+    if(doc){
+      const choice=await fsAskSaveConflict(doc, desiredName);
+      if(!choice || choice.action==='cancel') return null;
+      if(choice.action==='copy'){
+        desiredName=fsUniqueDocName(choice.name||desiredName, null);
+        doc=null;
+      }
+      // "replace" intentionally keeps doc pointing at the existing item.
+    }
+
+    if(doc){
+      doc.pages=refs;
+      doc.name=desiredName;
+      doc.signed=isSigned; if(isSigned) doc.signedAt=Date.now();
+      doc.modified=Date.now();
+      doc.sourceDocId=doc.sourceDocId||fsSourceDocId||null;
+      if(!doc.ocr) doc.ocr=fsSourceOcr||"";
+    }else{
+      doc={
+        id:"d"+Date.now()+Math.random().toString(36).slice(2,6), name:desiredName, cat:fsSourceCat||"other",
+        pages:refs, ocr:fsSourceOcr||"", created:Date.now(), fav:false,
+        signed:isSigned, signedAt:isSigned?Date.now():null, sourceDocId:fsSourceDocId||null
+      };
+      state.docs.unshift(doc);
+      fsSavedDocId=doc.id;
+    }
+    fsSourceName=doc.name;
+    await saveState();
+    await maybeSyncDocumentToDevice(doc);
+    if(!silent) toast(T('fill_saved_docs'));
+    return doc;
+  }catch(e){ toast("⚠️ "+e.message); return null; }
 }
 
 /* export the filled document to PDF (flattened) */
@@ -2514,12 +3444,15 @@ async function fsBuildPDF(){
 }
 async function fsExport(){
   toast(T('processing'));
-  try{ const pdf=await fsBuildPDF(); pdf.save("SkanNest_filled_"+Date.now()+".pdf"); toast(T('done')); }
-  catch(e){ toast("⚠️ "+e.message); }
+  try{
+    if(fsHasSignature()) await fsSaveToMyDocs(true);
+    const pdf=await fsBuildPDF(); pdf.save("SkanNest_filled_"+Date.now()+".pdf"); toast(T('done'));
+  }catch(e){ toast("⚠️ "+e.message); }
 }
 async function fsShare(){
   toast(T('processing'));
   try{
+    if(fsHasSignature()) await fsSaveToMyDocs(true);
     const pdf=await fsBuildPDF();
     const blob=pdf.output("blob");
     const file=new File([blob],"SkanNest_filled.pdf",{type:"application/pdf"});
@@ -2532,8 +3465,8 @@ function fsConfirmExit(){
   if(fsPages.some(p=>p.annos.length)){
     showModal(`<h3>${T('fill_exit_q')}</h3><p style="color:var(--text-dim)">${T('fill_exit_d')}</p>
       <div class="btn-row"><button class="btn secondary" onclick="closeModal()">${T('cancel')}</button>
-      <button class="btn danger" onclick="fsPages=[];fsSelected=null;fsPlacing=null;fsHistory=[];closeModal();go('home')">${T('confirm')}</button></div>`);
-  } else { fsPages=[]; fsPlacing=null; go('home'); }
+      <button class="btn danger" onclick="fsPages=[];fsSelected=null;fsPlacing=null;fsHistory=[];fsSourceName='';fsSourceDocId=null;fsSavedDocId=null;fsSourceOcr='';closeModal();go('home')">${T('confirm')}</button></div>`);
+  } else { fsPages=[]; fsPlacing=null; fsSourceName=''; fsSourceDocId=null; fsSavedDocId=null; fsSourceOcr=''; go('home'); }
 }
 
 /* ============ AI SETTINGS screen (BYOK) ============ */
@@ -2570,7 +3503,7 @@ function renderAI(){
     <div class="card">
       <label class="fld">${T('key_field')}</label>
       <div class="input-wrap">
-        <input type="password" id="aiKey" value="${esc(state.ai.key)}" placeholder="${T('key_ph')}" oninput="state.ai.key=this.value;saveState();renderStatusDot()">
+        <input type="password" id="aiKey" value="${esc(state.ai.key)}" placeholder="${T('key_ph')}" oninput="setAPIKey(this.value)">
         <button class="eye" onclick="togglePw('aiKey',this)">👁️</button>
       </div>
       ${info.keyUrl?`<div style="margin-top:8px;display:flex;gap:14px;flex-wrap:wrap">
@@ -2605,8 +3538,21 @@ function selectProvider(id){
   saveState(); renderApp(); renderStatusDot();
 }
 function togglePw(id,btn){ const el=document.getElementById(id); el.type = el.type==="password"?"text":"password"; }
+let _secretSaveTimer=null;
+function setAPIKey(value){
+  state.ai.key=value;
+  renderStatusDot();
+  clearTimeout(_secretSaveTimer);
+  _secretSaveTimer=setTimeout(async()=>{
+    try{
+      const ok=await SecretVault.save(state.ai.key);
+      await persistStateNow();
+      if(!ok && state.ai.key) console.warn("Secure key persistence unavailable; API key kept for this session only.");
+    }catch(e){ console.warn("Secure API-key save failed",e); }
+  },350);
+}
 function renderStatusDot(){ const d=document.querySelector(".status-dot"); if(!d)return; const on=state.ai.provider!=="tesseract"&&state.ai.key; d.classList.toggle("ok",!!on); }
-function disconnectAI(){ state.ai.key=""; state.ai.model=""; state.ai.models=[]; saveState(); renderApp(); toast(T('disconnect')); }
+async function disconnectAI(){ state.ai.key=""; state.ai.model=""; state.ai.models=[]; await SecretVault.remove(); await persistStateNow(); renderApp(); toast(T('disconnect')); }
 
 async function refreshModels(){
   const st=document.getElementById("connStatus");
@@ -2657,7 +3603,7 @@ function renderAbout(){
       <div class="row-between" style="padding:6px 0"><span style="color:var(--text-dim)">${T('version')}</span><b>${VERSION}</b></div>
       <div class="row-between" style="padding:6px 0"><span style="color:var(--text-dim)">${T('developer')}</span><b>Barak Aflalo</b></div>
       <div class="row-between" style="padding:6px 0"><span style="color:var(--text-dim)">${T('platform')}</span><b>PWA · HTML5</b></div>
-      <div class="row-between" style="padding:6px 0"><span style="color:var(--text-dim)">${T('storage_loc')}</span><b>${T('storage_val')}</b></div>
+      <div class="row-between" style="padding:6px 0"><span style="color:var(--text-dim)">${T('storage_loc')}</span><b>${(typeof Store!=="undefined"?Store.backend():"IndexedDB")}</b></div>
       <div class="row-between" style="padding:6px 0"><span style="color:var(--text-dim)">${T('license')}</span><b>© AppNest 2026</b></div>
     </div>
     <div class="card">
@@ -2699,7 +3645,7 @@ function renderPrivacy(){
     <h2 class="screen-title">🔒 ${T('priv_title')}</h2>
     <div class="card">
       <p style="line-height:1.8;font-size:14px">
-        <b>${he?'הכל על המכשיר:':'Everything on-device:'}</b> ${he?'כל המסמכים, הטקסטים והגיבויים נשמרים אך ורק על המכשיר שלך (localStorage). אין חשבון, אין שרת, ואיננו אוספים שום נתון.':'All documents, texts and backups are stored only on your device (localStorage). No account, no server, we collect nothing.'}
+        <b>${he?'הכל על המכשיר:':'Everything on-device:'}</b> ${he?'המסמכים נשמרים מקומית במכשיר שלך באמצעות IndexedDB; תמונות המסמכים נשמרות כקבצי Blob. מפתח API נשמר מוצפן מקומית ואינו נכלל בגיבויים. אין חשבון ואין שרת SkanNest שמחזיק את המסמכים שלך.':'Documents and app data are stored locally on your device using IndexedDB; document images are stored as binary Blobs. API keys are encrypted locally and excluded from backups. There is no SkanNest account or server holding your documents.'}
       </p>
       <p style="line-height:1.8;font-size:14px">
         <b>${he?'מה נשלח החוצה ומתי:':'What leaves the device & when:'}</b> ${he?'רק כשאתה בוחר להשתמש ב-OCR/תרגום ברמת Pro — התמונה או הטקסט נשלחים ישירות לספק הבינה שבחרת (Gemini / OpenAI / Claude) עם המפתח שלך. OCR ברמת Free (Tesseract) רץ 100% במכשיר. סריקת ברקוד מוצר עשויה לפנות ל-Open Food Facts.':'Only when you choose Pro OCR/translation — the image or text is sent directly to your chosen AI provider (Gemini / OpenAI / Claude) with your own key. Free OCR (Tesseract) runs 100% on-device. Product barcode lookup may query Open Food Facts.'}
@@ -2741,11 +3687,16 @@ function renderApp(arg){
 let _lastDocId=null;
 
 /* ============ INIT ============ */
-function init(){
-  loadState();
+async function init(){
+  // Wait for IndexedDB initialization/migration before reading app state.
+  await Store.ready;
+  await loadState();
+  await loadDeviceFolderHandle();
   applyTheme();
   renderApp();
-  if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
+  if('serviceWorker' in navigator && secureWebContext()){
+    try{ await navigator.serviceWorker.register('sw.js'); }catch(e){ console.warn('Service Worker registration failed',e); }
+  }
 }
 window.addEventListener("DOMContentLoaded", init);
 
