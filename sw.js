@@ -20,12 +20,12 @@
 })();
 
 /* SkanNest Service Worker */
-const VERSION = "2.0.0";
+const VERSION = "2.1.0";
 const APP_CACHE = "skannest-app-" + VERSION;      // app shell — replaced on every version
 const VENDOR_CACHE = "skannest-vendor-1.9.0";     // libraries — kept across versions (same name as the page uses)
 const SHARE_CACHE = "skannest-share";             // files shared INTO the app — never deleted by a version update
 const SHARE_MAX_BYTES = 80*1024*1024, SHARE_MAX_FILES = 10;
-const CORE = ["./","./manifest.json","./icon-192.png","./icon-512.png"];
+const CORE = ["./","./manifest.json","./icon-192.png","./icon-512.png","./appnest-assistant.js","./cv-worker.js"];
 const VENDOR_HOSTS = new Set(["cdn.jsdelivr.net","cdnjs.cloudflare.com","unpkg.com","docs.opencv.org","tessdata.projectnaptha.com"]);
 
 self.addEventListener("install", event=>{

@@ -18,6 +18,10 @@ a{color:#d4af37} .foot{color:#9a9a9a;font-size:13px;margin-top:30px;text-align:c
 <p>כל המסמכים, הטקסטים וההגדרות נשמרים רק במכשיר שלך, בתוך האחסון של הדפדפן (IndexedDB). מפתח ה-API שלך מוצפן במכשיר ואינו נכלל בגיבויים. אין חשבון משתמש ואין שרת של SkanNest שמחזיק את המסמכים שלך.</p>
 <h2>מה נשלח החוצה — ומתי</h2>
 <p>ברירת המחדל ל-OCR היא <b>Tesseract</b> שרץ 100% במכשיר. רק אם תבחר במפורש להשתמש ב-OCR או תרגום ברמת <b>Pro</b>, התמונה או הטקסט נשלחים ישירות מהמכשיר שלך אל ספק הבינה שבחרת (Google Gemini / OpenAI / Anthropic Claude) באמצעות מפתח ה-API האישי שלך. המפתח נשמר רק אצלך ואינו עובר דרכנו. סריקת ברקוד מוצר עשויה לפתוח שאילתה מול Open Food Facts.</p>
+<h2>העוזר באפליקציה</h2>
+<p>העוזר (🪄) עונה על שאלות על האפליקציה גם בלי שום מפתח — התשובות האלה נוצרות במכשיר ולא נשלחות לשום מקום. אם חיברת מפתח בינה, השאלות שלך ותיאור קצר של המסך (שם המסך, מספר המסמכים, שם וקטגוריה של המסמך הפתוח) נשלחים לספק הבינה שבחרת. <b>הטקסט שבתוך המסמכים נשלח רק כשאתה מבקש במפורש</b> (למשל "סכם את המסמך הזה"), ורק לאותה הודעה. השיחה עם העוזר נשמרת במכשיר בלבד, ואפשר למחוק אותה בכפתור 🗑️ בחלון העוזר.</p>
+<h2>נעילת האפליקציה</h2>
+<p>הקוד לא נשמר בשום מקום — רק ערך בדיקה מוצפן (PBKDF2). טביעת האצבע נבדקת על ידי הטלפון עצמו, ו-SkanNest מקבלת רק תשובה "אושר" או "לא אושר". הנעילה מסתירה את המסמכים ממי שמחזיק את הטלפון, אבל לא מצפינה מחדש את הקבצים.</p>
 <h2>שיתוף אל SkanNest</h2>
 <p>כשמשתפים קובץ אל SkanNest מאפליקציה אחרת (למשל וואטסאפ), הוא נשמר רגע במטמון של האפליקציה במכשיר, ונמחק מיד אחרי שנפתח — או אחרי שעה אם לא נפתח.</p>
 <h2>הורדת כלים</h2>
@@ -38,6 +42,10 @@ a{color:#d4af37} .foot{color:#9a9a9a;font-size:13px;margin-top:30px;text-align:c
 <p>All documents, extracted text and settings are stored only on your device, inside the browser storage (IndexedDB). Your API key is encrypted on the device and is never included in backups. There is no user account and no SkanNest server holding your documents.</p>
 <h2>What leaves the device — and when</h2>
 <p>The default OCR engine is <b>Tesseract</b>, which runs 100% on-device. Only if you explicitly choose <b>Pro</b> OCR or translation, the image or text is sent directly from your device to your chosen AI provider (Google Gemini / OpenAI / Anthropic Claude) using your own personal API key. The key is stored only on your device and never passes through us. Product-barcode scanning may query Open Food Facts.</p>
+<h2>The in-app assistant</h2>
+<p>The assistant (🪄) answers questions about the app even with no key at all — those answers are produced on the device and sent nowhere. If you connected an AI key, your questions and a short description of the screen (screen name, number of documents, the open document's name and category) are sent to the AI provider you chose. <b>The text inside your documents is sent only when you explicitly ask</b> (e.g. "summarise this document"), and only for that message. The conversation is stored on your device only, and you can delete it with the 🗑️ button in the assistant window.</p>
+<h2>App lock</h2>
+<p>Your PIN is not stored anywhere — only an encrypted check value (PBKDF2). Your fingerprint is checked by the phone itself; SkanNest only receives "approved" or "not approved". The lock hides your documents from someone holding the phone, but does not re-encrypt the files.</p>
 <h2>Sharing into SkanNest</h2>
 <p>When you share a file into SkanNest from another app (for example WhatsApp), it is kept briefly in the app's cache on your device and deleted right after it is opened — or after one hour if it isn't.</p>
 <h2>Tool downloads</h2>

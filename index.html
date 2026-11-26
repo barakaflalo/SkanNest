@@ -238,7 +238,7 @@ details p,details li{font-size:13px;color:var(--text-dim);line-height:1.6}
 .search-bar .si{position:absolute;inset-inline-start:12px;top:50%;transform:translateY(-50%);color:var(--text-dim)}
 
 /* ---- Bottom tab bar (1.9.1) ---- */
-body.tabs-on{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+body.tabs-on{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:70;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:64px;
   align-items:end;background:var(--surface);border-top:1px solid var(--border);padding:0 4px env(safe-area-inset-bottom);box-shadow:0 -4px 18px var(--shadow)}
 .tabbar .tab{background:none;border:none;color:var(--text-dim);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:64px;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit}
@@ -268,6 +268,27 @@ body.tabs-on{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
 .split-pg input{position:absolute;top:6px;inset-inline-start:6px;width:22px;height:22px}
 .split-pg span{position:absolute;bottom:4px;inset-inline-end:6px;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:0 6px;font-size:12px}
 .smart-chip{margin-top:6px;font-size:13px;background:var(--surface2);border:1px solid var(--gold);border-radius:10px;padding:8px 10px;line-height:1.5}
+
+/* 2.1 */
+body.locked #app,body.locked #modalRoot,body.lock-veil #app,body.lock-veil #modalRoot{visibility:hidden}
+body.lock-veil{background:var(--bg)}
+#lockRoot{position:fixed;inset:0;z-index:300000;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
+.lk-wrap{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;max-width:340px;text-align:center}
+.lk-logo{font-size:44px}.lk-wrap h2{margin:0;color:var(--gold)}
+.lk-msg{color:var(--text-dim);min-height:22px;margin:0}
+.lk-dots{display:flex;gap:12px;margin:8px 0 14px}.lk-dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--gold)}.lk-dot.on{background:var(--gold)}
+.lk-dots.shake{animation:lkshake .35s}@keyframes lkshake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+.lk-pad{display:grid;grid-template-columns:repeat(3,76px);gap:14px;direction:ltr}
+.lk-key{width:76px;height:76px;border-radius:50%;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:26px;font-weight:600;cursor:pointer}
+.lk-key:active{background:var(--gold);color:#000}
+.lk-forgot{background:none;border:none;color:var(--text-dim);text-decoration:underline;margin-top:14px;font-size:14px;cursor:pointer}
+.snip{font-size:12.5px;color:var(--text-dim);margin-top:5px;line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.snip mark{background:var(--gold);color:#000;border-radius:3px;padding:0 2px}
+#undoBar{position:fixed;left:50%;transform:translateX(-50%) translateY(140px);bottom:calc(88px + env(safe-area-inset-bottom));z-index:260;display:flex;gap:14px;align-items:center;background:var(--surface);border:1px solid var(--gold);border-radius:14px;padding:10px 14px;box-shadow:0 6px 24px var(--shadow);transition:.25s;max-width:92vw}
+#undoBar.show{transform:translateX(-50%) translateY(0)}
+#undoBar button{background:var(--gold);color:#000;border:none;border-radius:10px;padding:8px 14px;font-weight:700;cursor:pointer}
+.asst-flash{animation:asstfl 2.4s ease}@keyframes asstfl{0%,60%{box-shadow:0 0 0 3px #C9A84C,0 0 20px #C9A84C}100%{box-shadow:none}}
+body.asst-peek #appnest-assistant-panel{height:min(230px,34vh)!important}
 </style>
 </head>
 <body>
@@ -277,7 +298,7 @@ body.tabs-on{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
 <div id="modalRoot"></div>
 <script>
 /* ============ SkanNest · app logic ============ */
-const VERSION = "2.0.0";
+const VERSION = "2.1.0";
 const STORE_KEY = "skannest_data_v1";
 
 /* ---------- Local-first storage: IndexedDB with safe localStorage migration/fallback ---------- */
@@ -871,6 +892,91 @@ const LANG = {
     expiry_ics_done:"✓ נוצר קובץ תזכורת — פתח אותו כדי להוסיף ליומן (חודש לפני)",
     credits:"קוד פתוח: pdf-lib, jsPDF, PDF.js, Tesseract.js, OpenCV.js, ZXing, docx · גופן Alef (רישיון SIL OFL)",
     offl_explain:"SkanNest שומרת מסמכים מקומית. כל הכלים (PDF, Word, QR, זיהוי גבולות ו-OCR) נמצאים בתוך האפליקציה. \"הכן כלים\" שומר אותם במכשיר בבת אחת (כ-25MB) כדי שהכול יעבוד בלי אינטרנט. OCR בעברית ובאנגלית כלול; לרוסית, ספרדית וערבית נתוני השפה יורדים בשימוש הראשון. Gemini / OpenAI / Claude תמיד צריכים אינטרנט.",
+    // 2.1 KEYS
+    lock_title:"נעילת האפליקציה",
+    lock_desc:"קוד (ואפשר גם טביעת אצבע) כשנכנסים לאפליקציה. הנעילה מונעת ממי שמחזיק את הטלפון לראות את המסמכים — היא לא מצפינה את הקבצים עצמם.",
+    lock_on_btn:"הפעל נעילה",
+    lock_off_btn:"כבה נעילה",
+    lock_change:"שנה קוד",
+    lock_bio_add:"הוסף טביעת אצבע",
+    lock_bio_remove:"הסר טביעת אצבע",
+    lock_bio_na:"טביעת אצבע לא זמינה כאן במכשיר או בדפדפן — הקוד עובד רגיל",
+    lock_bio_ok:"✓ טביעת האצבע נוספה",
+    lock_bio_use:"פתח בטביעת אצבע",
+    lock_after:"נעל אחרי",
+    lock_after_0:"מיד כשיוצאים מהאפליקציה",
+    lock_after_m:"{n} דק׳ מחוץ לאפליקציה",
+    lock_new_pin:"בחר קוד (4–8 ספרות)",
+    lock_repeat:"הקלד שוב את הקוד",
+    lock_mismatch:"הקודים לא תואמים — נסה שוב",
+    lock_short:"הקוד חייב להיות 4–8 ספרות",
+    lock_enter:"הקלד את הקוד",
+    lock_wrong:"קוד שגוי",
+    lock_wait:"יותר מדי ניסיונות. נסה שוב בעוד {s} שניות",
+    lock_forgot:"שכחתי את הקוד",
+    lock_forgot_d:"אין דרך לשחזר את הקוד — הוא לא נשמר בשום מקום, רק בדיקה מוצפנת שלו. האפשרות היחידה היא למחוק את כל הנתונים באפליקציה ולהתחיל מחדש. אם יש לך קובץ גיבוי, תוכל לשחזר ממנו אחרי זה.",
+    lock_erase:"מחק הכל והתחל מחדש",
+    lock_enabled:"✓ הנעילה פועלת",
+    lock_disabled:"הנעילה כובתה",
+    lock_current:"הקלד את הקוד הנוכחי",
+    lock_locked:"SkanNest נעולה",
+    lock_status_on:"פועלת",
+    lock_status_off:"כבויה",
+    search_index:"בנה אינדקס חיפוש ({n} מסמכים בלי טקסט)",
+    search_index_d:"SkanNest תקרא את הטקסט מתוך המסמכים האלה כאן בטלפון — בלי אינטרנט ובלי לשלוח לשום מקום — כדי שהחיפוש ימצא גם מילים שכתובות בתוכם. זה לוקח כמה שניות לכל עמוד.",
+    search_index_run:"התחל",
+    search_index_prog:"קורא טקסט: מסמך {n} מתוך {t}…",
+    search_index_done:"✓ האינדקס מוכן — {n} מסמכים נוספו לחיפוש",
+    dup_title:"נראה שהמסמך הזה כבר שמור",
+    dup_d:"הוא דומה מאוד ל: {n} ({d})",
+    dup_open:"פתח את הקיים",
+    dup_save:"שמור בכל זאת",
+    dup_import:"⚠️ {n} מהקבצים שיובאו נראים כמו מסמכים שכבר שמורים",
+    undo:"בטל",
+    undo_rot:"העמוד סובב",
+    undo_move:"העמוד הוזז",
+    undo_del_page:"העמוד נמחק",
+    undo_del_doc:"המסמך הועבר לסל המחזור",
+    undo_done:"✓ בוטל",
+    asst_hello_noai:"היי! אני העוזר של SkanNest 🪄 גם בלי מפתח בינה אני מכיר כל כפתור באפליקציה — שאל אותי איך עושים משהו, או כתוב \"חפש חשבונית\". עם מפתח Gemini חינמי אוכל גם לענות על כל שאלה ולסכם מסמכים.",
+    asst_hello_ai:"היי! אני העוזר של SkanNest 🪄 שאל אותי כל דבר על האפליקציה, או בקש שאפתח מסך או אמצא מסמך. את התוכן של המסמכים שלך אני שולח לבינה רק אם תבקש במפורש, למשל \"סכם את המסמך הזה\".",
+    asst_chip_id:"איך סורקים תעודת זהות?",
+    asst_chip_sign:"איך חותמים על מסמך?",
+    asst_chip_where:"איפה נשמרים המסמכים?",
+    asst_chip_find:"חפש חשבונית",
+    asst_key_chip:"איך משיגים מפתח בינה חינמי?",
+    asst_go_scan:"פתח את הסריקה",
+    asst_fallback:"לא בטוח שהבנתי 🙂 בלי מפתח בינה אני עונה על שאלות על האפליקציה עצמה. נסה אחת מאלה, או חבר מפתח Gemini חינמי ואוכל לענות על כל שאלה.",
+    asst_need_key_doc:"כדי לסכם או להסביר מסמך אני צריך מפתח בינה (Gemini חינמי, בלי כרטיס אשראי). בינתיים אפשר להעתיק את הטקסט שזוהה, או ליצור PDF לחיפוש.",
+    asst_need_doc:"פתח קודם מסמך (מסמכים ← הקש על מסמך), ואז בקש ממני שוב.",
+    asst_found:"מצאתי {n} מסמכים — הם מוצגים ברשימה.",
+    asst_found0:"לא מצאתי מסמך עם \"{q}\". אם יש מסמכים בלי טקסט, \"בנה אינדקס חיפוש\" בראש הרשימה יעזור.",
+    asst_opened:"פתחתי את \"{n}\".",
+    asst_nodoc:"לא מצאתי מסמך בשם הזה.",
+    asst_shown:"הנה — סימנתי לך את זה בזהב.",
+    asst_no_expiry:"לא מצאתי תאריך תוקף במסמך הזה.",
+    asst_index_none:"לכל המסמכים כבר יש טקסט לחיפוש ✓",
+    as_scan:"לחץ על 📷 במרכז הסרגל התחתון, הפעל מצלמה והנח את הדף על משטח כהה. כשהמסגרת סביב הדף מופיעה — לחץ על הכפתור העגול. אפשר גם להעלות תמונה מהגלריה.",
+    as_id:"במסך הסריקה סמן \"🪪 מצב תעודה\": צלם את הצד הקדמי, הפוך את התעודה וצלם את האחורי — ושני הצדדים יישמרו על עמוד A4 אחד, בגודל אמיתי.",
+    as_book:"צלם את שני העמודים הפתוחים יחד, ובתצוגה המקדימה לחץ \"📖 פצל לשני עמודים\". בעברית העמוד הימני נכנס ראשון.",
+    as_auto:"במסך הסריקה סמן \"צילום אוטומטי\": כשהדף יציב הוא מצולם לבד, ואז האפליקציה מחכה לדף הבא. מעולה לחבילת דפים.",
+    as_sign:"לשונית ✍️ \"מלא וחתום\": העלה PDF או תמונה (או פתח מסמך ולחץ ✍️), הקש במקום הנכון וחתום. יש גם ✓/✗, 📅 תאריך, טקסט, ראשי תיבות בכל העמודים וחתימות שמורות. בסוף — ייצוא PDF.",
+    as_redact:"במלא וחתום בחר ⬛ השחרה והקש על האזור. העמוד הזה נשמר כתמונה, כך שהטקסט שמתחת באמת נמחק מהקובץ — לא רק מוסתר.",
+    as_searchable:"פתח מסמך ולחץ \"🔎 PDF עם טקסט לחיפוש\". הטקסט מזוהה כאן בטלפון ומוסתר מתחת לתמונה — אפשר לחפש ולהעתיק בכל קורא PDF.",
+    as_ocr:"פתח מסמך ולחץ \"🔤 זהה טקסט\". הזיהוי החינמי רץ כאן בטלפון; עם מפתח בינה הוא מדויק יותר. אחרי הזיהוי יש 📋 להעתקה ו-🌐 לתרגום.",
+    as_share:"פתח מסמך ולחץ \"📤 שתף\" — שולחים PDF בוואטסאפ, במייל וכו'. וגם הפוך: משתפים קובץ מוואטסאפ, בוחרים SkanNest — והוא נכנס לאפליקציה.",
+    as_backup:"הגדרות ← גיבוי: \"ייצא גיבוי\" שומר קובץ עם כל המסמכים (בלי מפתחות). \"שחזר\" בודק את הקובץ לפני שהוא מחליף משהו, ושומר אפשרות לחזור אחורה.",
+    as_trash:"מסמך שנמחק עובר לסל המחזור ל-30 יום: מסמכים ← 🗑️ סל מחזור ← ↩️ שחזר. מיד אחרי מחיקה יש גם כפתור \"בטל\".",
+    as_offline:"כל הכלים נמצאים בתוך האפליקציה: סריקה, זיהוי טקסט בעברית ובאנגלית, PDF וחתימה עובדים בלי אינטרנט. רק הבינה (Gemini וכו') צריכה אינטרנט.",
+    as_camera:"אם המצלמה לא נפתחת: הקש על הסמל שליד כתובת האתר ← הרשאות ← מצלמה ← אפשר. ודא שאף אפליקציה אחרת לא משתמשת במצלמה, ואז סגור ופתח את SkanNest.",
+    as_lock:"הגדרות ← 🔒 נעילת האפליקציה: בוחרים קוד, ואפשר להוסיף טביעת אצבע. הנעילה מונעת ממי שמחזיק את הטלפון לראות את המסמכים.",
+    as_expiry:"אם במסמך כתוב \"בתוקף עד\", במסך המסמך יופיע ⏰ \"תזכורת לחידוש\" — הוא יוצר קובץ ליומן לחודש לפני התפוגה.",
+    as_pages:"בתצוגת מסמך, על כל עמוד יש ⟳ סיבוב, ▲▼ הזזה ו-🗑️ מחיקה (עם \"בטל\"). יש גם ✂️ פיצול ו-🗜️ דחיסה, ו-🔗 איחוד מסמכים בראש מסך המסמכים.",
+    as_qr:"עוד ← 🔳 סורק QR: מכוונים את המצלמה. קישורים נפתחים רק אחרי שלוחצים עליהם, אף פעם לא לבד.",
+    as_aikey:"הגדרות בינה ← Gemini: נכנסים ל-aistudio.google.com עם חשבון גוגל, יוצרים מפתח API, מעתיקים ומדביקים כאן. זה חינמי ולא דורש כרטיס אשראי.",
+    as_privacy:"המסמכים נשמרים רק בטלפון שלך, במאגר של הדפדפן. אין שרת של SkanNest. לבינה נשלח רק מה שאתה מבקש במפורש, והמפתח שמור מוצפן.",
+    as_theme:"🎨 למעלה מחליף צבע, ו-🌙/☀️ מחליף מצב כהה ובהיר. את השפה מחליפים בהגדרות.",
+    as_search:"במסך המסמכים יש חיפוש שמוצא גם מילים מתוך הטקסט של המסמכים. אפשר גם פשוט לכתוב לי \"חפש ביטוח\".",
   },
   en:{
     _dir:"ltr", app_name:"SkanNest", tagline:"Smart Document Scanner",
@@ -1078,6 +1184,91 @@ const LANG = {
     expiry_ics_done:"✓ Reminder file created — open it to add to your calendar (a month before)",
     credits:"Open source: pdf-lib, jsPDF, PDF.js, Tesseract.js, OpenCV.js, ZXing, docx · Alef font (SIL OFL)",
     offl_explain:"SkanNest stores documents locally. All tools (PDF, Word, QR, edge detection and OCR) ship inside the app. \"Prepare tools\" stores them on the device in one go (about 25MB) so everything works without internet. Hebrew and English OCR are included; Russian, Spanish and Arabic language data download on first use. Gemini / OpenAI / Claude always need internet.",
+    // 2.1 KEYS
+    lock_title:"App lock",
+    lock_desc:"A PIN (and optionally your fingerprint) when you open the app. It stops someone holding your phone from seeing your documents — it does not encrypt the files themselves.",
+    lock_on_btn:"Turn on lock",
+    lock_off_btn:"Turn off lock",
+    lock_change:"Change PIN",
+    lock_bio_add:"Add fingerprint",
+    lock_bio_remove:"Remove fingerprint",
+    lock_bio_na:"Fingerprint isn't available on this device or browser — the PIN still works",
+    lock_bio_ok:"✓ Fingerprint added",
+    lock_bio_use:"Unlock with fingerprint",
+    lock_after:"Lock after",
+    lock_after_0:"As soon as you leave the app",
+    lock_after_m:"{n} min away from the app",
+    lock_new_pin:"Choose a PIN (4–8 digits)",
+    lock_repeat:"Type the PIN again",
+    lock_mismatch:"The PINs don't match — try again",
+    lock_short:"The PIN must be 4–8 digits",
+    lock_enter:"Enter your PIN",
+    lock_wrong:"Wrong PIN",
+    lock_wait:"Too many tries. Try again in {s} seconds",
+    lock_forgot:"I forgot my PIN",
+    lock_forgot_d:"The PIN can't be recovered — it isn't stored anywhere, only an encrypted check of it. The only option is to delete all data in the app and start over. If you have a backup file, you can restore it afterwards.",
+    lock_erase:"Delete everything and start over",
+    lock_enabled:"✓ Lock is on",
+    lock_disabled:"Lock turned off",
+    lock_current:"Enter your current PIN",
+    lock_locked:"SkanNest is locked",
+    lock_status_on:"on",
+    lock_status_off:"off",
+    search_index:"Build search index ({n} documents without text)",
+    search_index_d:"SkanNest will read the text in these documents right here on your phone — no internet, nothing sent anywhere — so search also finds words written inside them. It takes a few seconds per page.",
+    search_index_run:"Start",
+    search_index_prog:"Reading text: document {n} of {t}…",
+    search_index_done:"✓ Index ready — {n} documents added to search",
+    dup_title:"This document looks already saved",
+    dup_d:"It looks very much like: {n} ({d})",
+    dup_open:"Open the existing one",
+    dup_save:"Save anyway",
+    dup_import:"⚠️ {n} of the imported files look like documents you already have",
+    undo:"Undo",
+    undo_rot:"Page rotated",
+    undo_move:"Page moved",
+    undo_del_page:"Page deleted",
+    undo_del_doc:"Document moved to the recycle bin",
+    undo_done:"✓ Undone",
+    asst_hello_noai:"Hi! I'm the SkanNest assistant 🪄 Even without an AI key I know every button in the app — ask me how to do something, or type \"search invoice\". With a free Gemini key I can also answer any question and summarise documents.",
+    asst_hello_ai:"Hi! I'm the SkanNest assistant 🪄 Ask me anything about the app, or ask me to open a screen or find a document. I only send a document's content to the AI if you ask explicitly, e.g. \"summarise this document\".",
+    asst_chip_id:"How do I scan an ID card?",
+    asst_chip_sign:"How do I sign a document?",
+    asst_chip_where:"Where are my documents stored?",
+    asst_chip_find:"search invoice",
+    asst_key_chip:"How do I get a free AI key?",
+    asst_go_scan:"Open the scanner",
+    asst_fallback:"Not sure I got that 🙂 Without an AI key I answer questions about the app itself. Try one of these, or connect a free Gemini key and I can answer anything.",
+    asst_need_key_doc:"To summarise or explain a document I need an AI key (Gemini is free, no credit card). Meanwhile you can copy the recognised text, or make a searchable PDF.",
+    asst_need_doc:"Open a document first (Documents → tap one), then ask me again.",
+    asst_found:"Found {n} documents — they're shown in the list.",
+    asst_found0:"No document with \"{q}\". If some documents have no text yet, \"Build search index\" at the top of the list will help.",
+    asst_opened:"Opened \"{n}\".",
+    asst_nodoc:"I couldn't find a document with that name.",
+    asst_shown:"Here it is — highlighted in gold.",
+    asst_no_expiry:"I found no expiry date in this document.",
+    asst_index_none:"All documents already have searchable text ✓",
+    as_scan:"Tap 📷 in the middle of the bottom bar, start the camera and put the page on a dark surface. When the frame appears around the page, tap the round button. You can also upload a photo from the gallery.",
+    as_id:"In the scanner tick \"🪪 ID card mode\": capture the front, flip the card and capture the back — both sides are saved on one A4 page, at real size.",
+    as_book:"Capture both open pages together, then in the preview tap \"📖 Split into 2 pages\". In Hebrew and Arabic the right page comes first.",
+    as_auto:"In the scanner tick \"Auto capture\": when the page is steady it's captured by itself, then the app waits for the next page. Great for a stack of pages.",
+    as_sign:"The ✍️ \"Fill & Sign\" tab: upload a PDF or photo (or open a document and tap ✍️), tap the right spot and sign. There are also ✓/✗, 📅 date, text, initials on every page and saved signatures. Then export the PDF.",
+    as_redact:"In Fill & Sign choose ⬛ Black out and tap the area. That page is saved as an image, so the text underneath is really removed from the file — not just covered.",
+    as_searchable:"Open a document and tap \"🔎 Searchable PDF\". The text is recognised here on the phone and hidden under the image — you can search and copy it in any PDF reader.",
+    as_ocr:"Open a document and tap \"🔤 Recognise text\". The free recognition runs here on the phone; with an AI key it's more accurate. Afterwards there's 📋 to copy and 🌐 to translate.",
+    as_share:"Open a document and tap \"📤 Share\" — send the PDF by WhatsApp, email and so on. It also works the other way: share a file from WhatsApp, choose SkanNest, and it comes into the app.",
+    as_backup:"Settings → Backup: \"Export backup\" saves a file with all documents (no keys). \"Restore\" checks the file before replacing anything, and keeps a way back.",
+    as_trash:"A deleted document goes to the recycle bin for 30 days: Documents → 🗑️ Recycle bin → ↩️ Restore. Right after deleting there's also an \"Undo\" button.",
+    as_offline:"All tools ship inside the app: scanning, Hebrew and English text recognition, PDF and signing work without internet. Only the AI (Gemini etc.) needs internet.",
+    as_camera:"If the camera won't open: tap the icon next to the address → Permissions → Camera → Allow. Make sure no other app is using the camera, then close and reopen SkanNest.",
+    as_lock:"Settings → 🔒 App lock: choose a PIN, and you can add your fingerprint. It stops someone holding your phone from seeing your documents.",
+    as_expiry:"If the document says \"valid until\", the document screen shows ⏰ \"Renewal reminder\" — it creates a calendar file for a month before it expires.",
+    as_pages:"In a document, each page has ⟳ rotate, ▲▼ move and 🗑️ delete (with \"Undo\"). There's also ✂️ split and 🗜️ compress, and 🔗 merge at the top of the Documents screen.",
+    as_qr:"More → 🔳 QR scanner: point the camera. Links open only when you tap them, never by themselves.",
+    as_aikey:"AI settings → Gemini: go to aistudio.google.com with a Google account, create an API key, copy it and paste it here. It's free and needs no credit card.",
+    as_privacy:"Your documents are stored only on your phone, in the browser's storage. There's no SkanNest server. Only what you explicitly ask for is sent to the AI, and your key is stored encrypted.",
+    as_theme:"🎨 at the top changes the colour, and 🌙/☀️ switches dark and light. The language is in Settings.",
+    as_search:"The Documents screen has a search that also finds words inside the documents' text. You can also just type to me \"search insurance\".",
   },
   ru:{
     _dir:"ltr", app_name:"SkanNest", tagline:"Умный сканер документов",
@@ -1289,6 +1480,91 @@ const LANG = {
     fill_save_docs:"Сохранить в мои документы",
     fill_saved_docs:"✓ Подписанный документ сохранён в мои документы",
     offl_explain:"SkanNest хранит документы локально. Все инструменты (PDF, Word, QR, поиск границ и OCR) встроены в приложение. «Подготовить инструменты» сохраняет их на устройстве разом (около 25 МБ), чтобы всё работало без интернета. OCR для иврита и английского включён; данные для русского, испанского и арабского загружаются при первом использовании. Gemini / OpenAI / Claude всегда требуют интернет.",
+    // 2.1 KEYS
+    lock_title:"Блокировка приложения",
+    lock_desc:"Код (и при желании отпечаток) при входе. Блокировка не даёт тому, кто держит телефон, увидеть документы — сами файлы она не шифрует.",
+    lock_on_btn:"Включить блокировку",
+    lock_off_btn:"Выключить блокировку",
+    lock_change:"Сменить код",
+    lock_bio_add:"Добавить отпечаток",
+    lock_bio_remove:"Убрать отпечаток",
+    lock_bio_na:"Отпечаток здесь недоступен — код работает",
+    lock_bio_ok:"✓ Отпечаток добавлен",
+    lock_bio_use:"Открыть отпечатком",
+    lock_after:"Блокировать через",
+    lock_after_0:"Сразу при выходе",
+    lock_after_m:"{n} мин вне приложения",
+    lock_new_pin:"Придумайте код (4–8 цифр)",
+    lock_repeat:"Повторите код",
+    lock_mismatch:"Коды не совпадают",
+    lock_short:"Код — от 4 до 8 цифр",
+    lock_enter:"Введите код",
+    lock_wrong:"Неверный код",
+    lock_wait:"Слишком много попыток. Повторите через {s} с",
+    lock_forgot:"Забыл код",
+    lock_forgot_d:"Код восстановить нельзя — он нигде не хранится, только его зашифрованная проверка. Единственный вариант — удалить все данные и начать заново. Если есть резервная копия, её можно восстановить потом.",
+    lock_erase:"Удалить всё и начать заново",
+    lock_enabled:"✓ Блокировка включена",
+    lock_disabled:"Блокировка выключена",
+    lock_current:"Введите текущий код",
+    lock_locked:"SkanNest заблокирован",
+    lock_status_on:"вкл.",
+    lock_status_off:"выкл.",
+    search_index:"Создать индекс поиска (без текста: {n})",
+    search_index_d:"SkanNest прочитает текст этих документов прямо на телефоне — без интернета, ничего никуда не отправляется, — чтобы поиск находил слова внутри. Несколько секунд на страницу.",
+    search_index_run:"Начать",
+    search_index_prog:"Чтение текста: документ {n} из {t}…",
+    search_index_done:"✓ Индекс готов — добавлено документов: {n}",
+    dup_title:"Похоже, этот документ уже сохранён",
+    dup_d:"Он очень похож на: {n} ({d})",
+    dup_open:"Открыть существующий",
+    dup_save:"Всё равно сохранить",
+    dup_import:"⚠️ {n} из импортированных файлов похожи на уже сохранённые",
+    undo:"Отменить",
+    undo_rot:"Страница повёрнута",
+    undo_move:"Страница перемещена",
+    undo_del_page:"Страница удалена",
+    undo_del_doc:"Документ перемещён в корзину",
+    undo_done:"✓ Отменено",
+    asst_hello_noai:"Привет! Я помощник SkanNest 🪄 Даже без ключа ИИ я знаю каждую кнопку — спросите, как что-то сделать, или напишите «найди счёт». С бесплатным ключом Gemini я отвечу на любой вопрос и кратко перескажу документ.",
+    asst_hello_ai:"Привет! Я помощник SkanNest 🪄 Спрашивайте что угодно о приложении или попросите открыть экран и найти документ. Содержимое документа я отправляю ИИ только по прямой просьбе, например «перескажи этот документ».",
+    asst_chip_id:"Как сканировать удостоверение?",
+    asst_chip_sign:"Как подписать документ?",
+    asst_chip_where:"Где хранятся документы?",
+    asst_chip_find:"найди счёт",
+    asst_key_chip:"Как получить бесплатный ключ ИИ?",
+    asst_go_scan:"Открыть сканер",
+    asst_fallback:"Не уверен, что понял 🙂 Без ключа ИИ я отвечаю на вопросы о самом приложении. Попробуйте один из вариантов или подключите бесплатный ключ Gemini.",
+    asst_need_key_doc:"Чтобы пересказать или объяснить документ, нужен ключ ИИ (Gemini бесплатный, без карты). Пока можно скопировать распознанный текст или создать PDF с поиском.",
+    asst_need_doc:"Сначала откройте документ (Документы → нажмите на него), затем спросите снова.",
+    asst_found:"Найдено документов: {n} — они в списке.",
+    asst_found0:"Документ с «{q}» не найден. Если у некоторых нет текста, поможет «Создать индекс поиска» вверху списка.",
+    asst_opened:"Открыл «{n}».",
+    asst_nodoc:"Документ с таким названием не найден.",
+    asst_shown:"Вот здесь — выделил золотым.",
+    asst_no_expiry:"В этом документе нет срока действия.",
+    asst_index_none:"У всех документов уже есть текст для поиска ✓",
+    as_scan:"Нажмите 📷 в центре нижней панели, включите камеру и положите лист на тёмную поверхность. Когда вокруг листа появится рамка — нажмите круглую кнопку. Можно и загрузить фото из галереи.",
+    as_id:"В сканере включите «🪪 Режим удостоверения»: снимите лицевую сторону, переверните и снимите обратную — обе стороны окажутся на одной странице A4 в реальном размере.",
+    as_book:"Снимите разворот целиком и в предпросмотре нажмите «📖 Разделить на 2 страницы».",
+    as_auto:"В сканере включите «Автосъёмка»: когда лист неподвижен, он снимается сам, затем приложение ждёт следующий. Удобно для пачки листов.",
+    as_sign:"Вкладка ✍️ «Заполнить и подписать»: загрузите PDF или фото (или откройте документ и нажмите ✍️), коснитесь нужного места и распишитесь. Есть ✓/✗, 📅 дата, текст, инициалы на всех страницах и сохранённые подписи. В конце — экспорт PDF.",
+    as_redact:"В «Заполнить и подписать» выберите ⬛ «Закрасить» и коснитесь области. Эта страница сохраняется как изображение, поэтому текст под ней действительно удаляется.",
+    as_searchable:"Откройте документ и нажмите «🔎 PDF с поиском». Текст распознаётся на телефоне и скрыт под изображением — его можно искать и копировать в любом PDF-ридере.",
+    as_ocr:"Откройте документ и нажмите «🔤 Распознать текст». Бесплатное распознавание работает на телефоне; с ключом ИИ точнее. Потом есть 📋 копировать и 🌐 перевести.",
+    as_share:"Откройте документ и нажмите «📤 Поделиться» — отправьте PDF в WhatsApp, по почте и т. д. И наоборот: поделитесь файлом из WhatsApp, выберите SkanNest — и он попадёт в приложение.",
+    as_backup:"Настройки → Резервная копия: «Экспорт» сохраняет файл со всеми документами (без ключей). «Восстановить» проверяет файл перед заменой и оставляет возможность вернуться.",
+    as_trash:"Удалённый документ 30 дней лежит в корзине: Документы → 🗑️ Корзина → ↩️ Восстановить. Сразу после удаления есть кнопка «Отменить».",
+    as_offline:"Все инструменты встроены: сканирование, распознавание иврита и английского, PDF и подпись работают без интернета. Интернет нужен только ИИ (Gemini и т. д.).",
+    as_camera:"Если камера не открывается: нажмите значок рядом с адресом → Разрешения → Камера → Разрешить. Убедитесь, что камеру не использует другое приложение, и перезапустите SkanNest.",
+    as_lock:"Настройки → 🔒 Блокировка: задайте код и при желании отпечаток. Это не даст тому, кто держит телефон, увидеть документы.",
+    as_expiry:"Если в документе указано «действителен до», на его экране появится ⏰ «Напоминание о продлении» — файл для календаря за месяц до окончания.",
+    as_pages:"В документе у каждой страницы есть ⟳ поворот, ▲▼ перемещение и 🗑️ удаление (с «Отменить»). Также ✂️ разделить, 🗜️ сжать и 🔗 объединить вверху экрана «Документы».",
+    as_qr:"Ещё → 🔳 Сканер QR: наведите камеру. Ссылки открываются только по нажатию, никогда сами.",
+    as_aikey:"Настройки ИИ → Gemini: зайдите на aistudio.google.com с аккаунтом Google, создайте API-ключ, скопируйте и вставьте сюда. Бесплатно и без карты.",
+    as_privacy:"Документы хранятся только на вашем телефоне, в хранилище браузера. Сервера SkanNest нет. ИИ получает только то, о чём вы явно просите, а ключ хранится зашифрованным.",
+    as_theme:"🎨 вверху меняет цвет, 🌙/☀️ — тёмный и светлый режим. Язык — в настройках.",
+    as_search:"На экране «Документы» есть поиск, который находит и слова внутри текста. Можно просто написать мне «найди страховку».",
   },
   es:{
     _dir:"ltr", app_name:"SkanNest", tagline:"Escáner de documentos inteligente",
@@ -1500,6 +1776,91 @@ const LANG = {
     fill_save_docs:"Guardar en Mis documentos",
     fill_saved_docs:"✓ Documento firmado guardado en Mis documentos",
     offl_explain:"SkanNest guarda los documentos localmente. Todas las herramientas (PDF, Word, QR, detección de bordes y OCR) vienen dentro de la app. «Preparar herramientas» las guarda en el dispositivo de una vez (unos 25 MB) para que todo funcione sin internet. El OCR en hebreo e inglés está incluido; los datos de ruso, español y árabe se descargan en el primer uso. Gemini / OpenAI / Claude siempre necesitan internet.",
+    // 2.1 KEYS
+    lock_title:"Bloqueo de la app",
+    lock_desc:"Un código (y si quieres tu huella) al abrir la app. Impide que quien tenga tu teléfono vea los documentos; no cifra los archivos en sí.",
+    lock_on_btn:"Activar bloqueo",
+    lock_off_btn:"Desactivar bloqueo",
+    lock_change:"Cambiar código",
+    lock_bio_add:"Añadir huella",
+    lock_bio_remove:"Quitar huella",
+    lock_bio_na:"La huella no está disponible aquí; el código sigue funcionando",
+    lock_bio_ok:"✓ Huella añadida",
+    lock_bio_use:"Desbloquear con huella",
+    lock_after:"Bloquear tras",
+    lock_after_0:"En cuanto sales de la app",
+    lock_after_m:"{n} min fuera de la app",
+    lock_new_pin:"Elige un código (4–8 cifras)",
+    lock_repeat:"Repite el código",
+    lock_mismatch:"Los códigos no coinciden",
+    lock_short:"El código debe tener 4–8 cifras",
+    lock_enter:"Introduce el código",
+    lock_wrong:"Código incorrecto",
+    lock_wait:"Demasiados intentos. Prueba en {s} s",
+    lock_forgot:"Olvidé el código",
+    lock_forgot_d:"El código no se puede recuperar: no se guarda en ningún sitio, solo una comprobación cifrada. La única opción es borrar todos los datos y empezar de nuevo. Si tienes una copia, podrás restaurarla después.",
+    lock_erase:"Borrar todo y empezar de nuevo",
+    lock_enabled:"✓ Bloqueo activado",
+    lock_disabled:"Bloqueo desactivado",
+    lock_current:"Introduce el código actual",
+    lock_locked:"SkanNest está bloqueada",
+    lock_status_on:"activado",
+    lock_status_off:"desactivado",
+    search_index:"Crear índice de búsqueda ({n} sin texto)",
+    search_index_d:"SkanNest leerá el texto de estos documentos aquí en tu teléfono —sin internet, sin enviar nada— para que la búsqueda encuentre también palabras de dentro. Tarda unos segundos por página.",
+    search_index_run:"Empezar",
+    search_index_prog:"Leyendo texto: documento {n} de {t}…",
+    search_index_done:"✓ Índice listo: {n} documentos añadidos",
+    dup_title:"Parece que este documento ya está guardado",
+    dup_d:"Se parece mucho a: {n} ({d})",
+    dup_open:"Abrir el existente",
+    dup_save:"Guardar igualmente",
+    dup_import:"⚠️ {n} de los archivos importados parecen documentos que ya tienes",
+    undo:"Deshacer",
+    undo_rot:"Página girada",
+    undo_move:"Página movida",
+    undo_del_page:"Página eliminada",
+    undo_del_doc:"Documento movido a la papelera",
+    undo_done:"✓ Deshecho",
+    asst_hello_noai:"¡Hola! Soy el asistente de SkanNest 🪄 Incluso sin clave de IA conozco cada botón: pregúntame cómo hacer algo o escribe «busca factura». Con una clave gratuita de Gemini también respondo cualquier pregunta y resumo documentos.",
+    asst_hello_ai:"¡Hola! Soy el asistente de SkanNest 🪄 Pregúntame lo que quieras sobre la app o pídeme abrir una pantalla o encontrar un documento. Solo envío el contenido de un documento a la IA si lo pides expresamente, p. ej. «resume este documento».",
+    asst_chip_id:"¿Cómo escaneo un DNI?",
+    asst_chip_sign:"¿Cómo firmo un documento?",
+    asst_chip_where:"¿Dónde se guardan los documentos?",
+    asst_chip_find:"busca factura",
+    asst_key_chip:"¿Cómo consigo una clave de IA gratis?",
+    asst_go_scan:"Abrir el escáner",
+    asst_fallback:"No estoy seguro de haberte entendido 🙂 Sin clave de IA respondo preguntas sobre la propia app. Prueba una de estas o conecta una clave gratuita de Gemini.",
+    asst_need_key_doc:"Para resumir o explicar un documento necesito una clave de IA (Gemini es gratis, sin tarjeta). Mientras tanto puedes copiar el texto reconocido o crear un PDF con búsqueda.",
+    asst_need_doc:"Abre primero un documento (Documentos → toca uno) y vuelve a pedírmelo.",
+    asst_found:"Encontré {n} documentos: están en la lista.",
+    asst_found0:"No hay documentos con «{q}». Si algunos aún no tienen texto, «Crear índice de búsqueda» arriba ayudará.",
+    asst_opened:"Abrí «{n}».",
+    asst_nodoc:"No encontré un documento con ese nombre.",
+    asst_shown:"Aquí está, marcado en dorado.",
+    asst_no_expiry:"No encontré fecha de vencimiento en este documento.",
+    asst_index_none:"Todos los documentos ya tienen texto buscable ✓",
+    as_scan:"Toca 📷 en el centro de la barra inferior, enciende la cámara y pon la hoja sobre una superficie oscura. Cuando aparezca el marco, toca el botón redondo. También puedes subir una foto de la galería.",
+    as_id:"En el escáner marca «🪪 Modo documento de identidad»: captura el anverso, gira la tarjeta y captura el reverso; ambas caras quedan en una página A4 a tamaño real.",
+    as_book:"Captura las dos páginas abiertas juntas y en la vista previa toca «📖 Dividir en 2 páginas».",
+    as_auto:"En el escáner marca «Captura automática»: cuando la hoja está quieta se captura sola y la app espera la siguiente. Ideal para un montón de hojas.",
+    as_sign:"Pestaña ✍️ «Rellenar y firmar»: sube un PDF o foto (o abre un documento y toca ✍️), toca el sitio y firma. También hay ✓/✗, 📅 fecha, texto, iniciales en todas las páginas y firmas guardadas. Al final, exporta el PDF.",
+    as_redact:"En Rellenar y firmar elige ⬛ Tachar y toca la zona. Esa página se guarda como imagen, así que el texto de debajo se elimina de verdad.",
+    as_searchable:"Abre un documento y toca «🔎 PDF con búsqueda». El texto se reconoce en el teléfono y queda oculto bajo la imagen: puedes buscarlo y copiarlo en cualquier lector de PDF.",
+    as_ocr:"Abre un documento y toca «🔤 Reconocer texto». El reconocimiento gratuito funciona en el teléfono; con clave de IA es más preciso. Después tienes 📋 copiar y 🌐 traducir.",
+    as_share:"Abre un documento y toca «📤 Compartir»: envía el PDF por WhatsApp, correo, etc. También al revés: comparte un archivo desde WhatsApp, elige SkanNest y entra en la app.",
+    as_backup:"Ajustes → Copia: «Exportar copia» guarda un archivo con todos los documentos (sin claves). «Restaurar» revisa el archivo antes de reemplazar nada y deja forma de volver atrás.",
+    as_trash:"Un documento borrado va a la papelera 30 días: Documentos → 🗑️ Papelera → ↩️ Restaurar. Justo después de borrar también aparece «Deshacer».",
+    as_offline:"Todas las herramientas vienen dentro de la app: escanear, reconocer texto en hebreo e inglés, PDF y firma funcionan sin internet. Solo la IA (Gemini, etc.) necesita internet.",
+    as_camera:"Si la cámara no se abre: toca el icono junto a la dirección → Permisos → Cámara → Permitir. Comprueba que ninguna otra app la usa y vuelve a abrir SkanNest.",
+    as_lock:"Ajustes → 🔒 Bloqueo: elige un código y puedes añadir tu huella. Impide que quien tenga tu teléfono vea tus documentos.",
+    as_expiry:"Si el documento dice «válido hasta», en su pantalla aparece ⏰ «Recordatorio de renovación»: crea un archivo de calendario un mes antes del vencimiento.",
+    as_pages:"En un documento, cada página tiene ⟳ girar, ▲▼ mover y 🗑️ borrar (con «Deshacer»). También ✂️ dividir, 🗜️ comprimir y 🔗 unir arriba en Documentos.",
+    as_qr:"Más → 🔳 Escáner QR: apunta la cámara. Los enlaces solo se abren al tocarlos, nunca solos.",
+    as_aikey:"Ajustes de IA → Gemini: entra en aistudio.google.com con una cuenta de Google, crea una clave API, cópiala y pégala aquí. Es gratis y sin tarjeta.",
+    as_privacy:"Tus documentos se guardan solo en tu teléfono, en el almacenamiento del navegador. No hay servidor de SkanNest. A la IA solo va lo que pides expresamente, y la clave se guarda cifrada.",
+    as_theme:"🎨 arriba cambia el color y 🌙/☀️ alterna oscuro y claro. El idioma está en Ajustes.",
+    as_search:"En Documentos hay una búsqueda que también encuentra palabras dentro del texto. También puedes escribirme «busca seguro».",
   },
   ar:{
     _dir:"rtl", app_name:"SkanNest", tagline:"ماسح مستندات ذكي",
@@ -1711,6 +2072,91 @@ const LANG = {
     fill_save_docs:"حفظ في مستنداتي",
     fill_saved_docs:"✓ حُفظ المستند الموقّع في مستنداتي",
     offl_explain:"يحفظ SkanNest المستندات محليًا. كل الأدوات (PDF وWord وQR وكشف الحواف وOCR) مضمّنة في التطبيق. «تجهيز الأدوات» يحفظها على الجهاز دفعة واحدة (حوالي 25MB) ليعمل كل شيء دون إنترنت. OCR العبري والإنجليزي مضمّن؛ بيانات الروسية والإسبانية والعربية تُنزَّل عند أول استخدام. تحتاج Gemini / OpenAI / Claude الإنترنت دائمًا.",
+    // 2.1 KEYS
+    lock_title:"قفل التطبيق",
+    lock_desc:"رمز (وبصمة إن أردت) عند فتح التطبيق. يمنع من يحمل هاتفك من رؤية المستندات — ولا يشفّر الملفات نفسها.",
+    lock_on_btn:"تفعيل القفل",
+    lock_off_btn:"إيقاف القفل",
+    lock_change:"تغيير الرمز",
+    lock_bio_add:"إضافة البصمة",
+    lock_bio_remove:"إزالة البصمة",
+    lock_bio_na:"البصمة غير متاحة هنا — الرمز يعمل",
+    lock_bio_ok:"✓ أُضيفت البصمة",
+    lock_bio_use:"فتح بالبصمة",
+    lock_after:"القفل بعد",
+    lock_after_0:"فور الخروج من التطبيق",
+    lock_after_m:"{n} دقيقة خارج التطبيق",
+    lock_new_pin:"اختر رمزًا (4–8 أرقام)",
+    lock_repeat:"أعد كتابة الرمز",
+    lock_mismatch:"الرمزان غير متطابقين",
+    lock_short:"يجب أن يكون الرمز 4–8 أرقام",
+    lock_enter:"أدخل الرمز",
+    lock_wrong:"رمز خاطئ",
+    lock_wait:"محاولات كثيرة. حاول بعد {s} ثانية",
+    lock_forgot:"نسيت الرمز",
+    lock_forgot_d:"لا يمكن استرجاع الرمز — فهو غير محفوظ في أي مكان، فقط تحقق مشفّر منه. الخيار الوحيد هو حذف كل البيانات والبدء من جديد. إن كان لديك ملف نسخ احتياطي يمكنك استعادته بعد ذلك.",
+    lock_erase:"حذف الكل والبدء من جديد",
+    lock_enabled:"✓ القفل مفعّل",
+    lock_disabled:"تم إيقاف القفل",
+    lock_current:"أدخل الرمز الحالي",
+    lock_locked:"SkanNest مقفل",
+    lock_status_on:"مفعّل",
+    lock_status_off:"متوقف",
+    search_index:"إنشاء فهرس بحث ({n} مستندات بلا نص)",
+    search_index_d:"سيقرأ SkanNest النص في هذه المستندات هنا على هاتفك — بلا إنترنت ودون إرسال أي شيء — ليجد البحث الكلمات داخلها أيضًا. يستغرق ذلك بضع ثوانٍ لكل صفحة.",
+    search_index_run:"ابدأ",
+    search_index_prog:"قراءة النص: المستند {n} من {t}…",
+    search_index_done:"✓ الفهرس جاهز — أُضيف {n} مستندات للبحث",
+    dup_title:"يبدو أن هذا المستند محفوظ بالفعل",
+    dup_d:"يشبه كثيرًا: {n} ({d})",
+    dup_open:"افتح الموجود",
+    dup_save:"احفظ على أي حال",
+    dup_import:"⚠️ {n} من الملفات المستوردة تشبه مستندات محفوظة",
+    undo:"تراجع",
+    undo_rot:"تم تدوير الصفحة",
+    undo_move:"تم نقل الصفحة",
+    undo_del_page:"تم حذف الصفحة",
+    undo_del_doc:"نُقل المستند إلى سلة المحذوفات",
+    undo_done:"✓ تم التراجع",
+    asst_hello_noai:"مرحبًا! أنا مساعد SkanNest 🪄 حتى دون مفتاح ذكاء اصطناعي أعرف كل زر في التطبيق — اسألني كيف تفعل شيئًا، أو اكتب «ابحث فاتورة». مع مفتاح Gemini مجاني يمكنني أيضًا الإجابة عن أي سؤال وتلخيص المستندات.",
+    asst_hello_ai:"مرحبًا! أنا مساعد SkanNest 🪄 اسألني أي شيء عن التطبيق، أو اطلب فتح شاشة أو إيجاد مستند. لا أرسل محتوى المستند إلى الذكاء الاصطناعي إلا إذا طلبت ذلك صراحة، مثل «لخص هذا المستند».",
+    asst_chip_id:"كيف أمسح بطاقة الهوية؟",
+    asst_chip_sign:"كيف أوقّع مستندًا؟",
+    asst_chip_where:"أين تُحفظ المستندات؟",
+    asst_chip_find:"ابحث فاتورة",
+    asst_key_chip:"كيف أحصل على مفتاح ذكاء مجاني؟",
+    asst_go_scan:"افتح الماسح",
+    asst_fallback:"لست متأكدًا أنني فهمت 🙂 دون مفتاح ذكاء أجيب عن أسئلة التطبيق نفسه. جرّب أحد هذه، أو اربط مفتاح Gemini مجانيًا لأجيب عن أي سؤال.",
+    asst_need_key_doc:"لتلخيص مستند أو شرحه أحتاج مفتاح ذكاء (Gemini مجاني ودون بطاقة ائتمان). في الأثناء يمكنك نسخ النص المستخرج أو إنشاء PDF قابل للبحث.",
+    asst_need_doc:"افتح مستندًا أولًا (المستندات ← انقر على واحد) ثم اطلب مني مجددًا.",
+    asst_found:"وجدت {n} مستندات — معروضة في القائمة.",
+    asst_found0:"لا يوجد مستند فيه «{q}». إن كانت بعض المستندات بلا نص فسيساعد «إنشاء فهرس بحث» أعلى القائمة.",
+    asst_opened:"فتحت «{n}».",
+    asst_nodoc:"لم أجد مستندًا بهذا الاسم.",
+    asst_shown:"ها هو — ميّزته بالذهبي.",
+    asst_no_expiry:"لم أجد تاريخ انتهاء في هذا المستند.",
+    asst_index_none:"كل المستندات لديها نص قابل للبحث ✓",
+    as_scan:"اضغط 📷 في منتصف الشريط السفلي، شغّل الكاميرا وضع الورقة على سطح داكن. عندما يظهر الإطار حولها اضغط الزر الدائري. يمكنك أيضًا رفع صورة من المعرض.",
+    as_id:"في الماسح فعّل «🪪 وضع البطاقة»: التقط الوجه الأمامي، اقلب البطاقة والتقط الخلفي — فيُحفظ الوجهان على صفحة A4 واحدة بالحجم الحقيقي.",
+    as_book:"التقط الصفحتين المفتوحتين معًا، ثم في المعاينة اضغط «📖 تقسيم إلى صفحتين». في العربية تأتي الصفحة اليمنى أولًا.",
+    as_auto:"في الماسح فعّل «التقاط تلقائي»: عندما تثبت الورقة تُلتقط وحدها ثم ينتظر التطبيق الورقة التالية. ممتاز لرزمة أوراق.",
+    as_sign:"تبويب ✍️ «املأ ووقّع»: ارفع PDF أو صورة (أو افتح مستندًا واضغط ✍️)، انقر المكان المناسب ووقّع. يوجد أيضًا ✓/✗ و📅 التاريخ ونص والأحرف الأولى في كل الصفحات وتواقيع محفوظة. ثم صدّر PDF.",
+    as_redact:"في «املأ ووقّع» اختر ⬛ تعتيم وانقر المنطقة. تُحفظ تلك الصفحة كصورة، فيُحذف النص تحتها فعلًا ولا يُغطّى فقط.",
+    as_searchable:"افتح مستندًا واضغط «🔎 PDF قابل للبحث». يُستخرج النص هنا على الهاتف ويُخفى تحت الصورة — يمكنك البحث فيه ونسخه في أي قارئ PDF.",
+    as_ocr:"افتح مستندًا واضغط «🔤 استخراج النص». الاستخراج المجاني يعمل على الهاتف؛ ومع مفتاح ذكاء يكون أدق. بعدها يوجد 📋 للنسخ و🌐 للترجمة.",
+    as_share:"افتح مستندًا واضغط «📤 مشاركة» — أرسل PDF عبر واتساب أو البريد وغيرها. والعكس أيضًا: شارك ملفًا من واتساب واختر SkanNest فيدخل إلى التطبيق.",
+    as_backup:"الإعدادات ← النسخ الاحتياطي: «تصدير» يحفظ ملفًا بكل المستندات (دون مفاتيح). «استعادة» تفحص الملف قبل استبدال أي شيء وتُبقي طريقًا للرجوع.",
+    as_trash:"المستند المحذوف يبقى في سلة المحذوفات 30 يومًا: المستندات ← 🗑️ السلة ← ↩️ استعادة. وبعد الحذف مباشرة يظهر زر «تراجع».",
+    as_offline:"كل الأدوات داخل التطبيق: المسح واستخراج النص بالعبرية والإنجليزية وPDF والتوقيع تعمل دون إنترنت. فقط الذكاء الاصطناعي (Gemini وغيره) يحتاج الإنترنت.",
+    as_camera:"إن لم تفتح الكاميرا: اضغط الرمز بجانب العنوان ← الأذونات ← الكاميرا ← سماح. تأكد أن لا تطبيق آخر يستخدمها، ثم أغلق SkanNest وافتحه.",
+    as_lock:"الإعدادات ← 🔒 قفل التطبيق: اختر رمزًا ويمكنك إضافة البصمة. يمنع من يحمل هاتفك من رؤية مستنداتك.",
+    as_expiry:"إذا كُتب في المستند «صالح حتى» تظهر في شاشته ⏰ «تذكير بالتجديد» — ينشئ ملف تقويم قبل الانتهاء بشهر.",
+    as_pages:"في المستند لكل صفحة ⟳ تدوير و▲▼ تحريك و🗑️ حذف (مع «تراجع»). ويوجد ✂️ تقسيم و🗜️ ضغط، و🔗 دمج أعلى شاشة المستندات.",
+    as_qr:"المزيد ← 🔳 ماسح QR: وجّه الكاميرا. الروابط تُفتح فقط عند الضغط عليها، لا تلقائيًا أبدًا.",
+    as_aikey:"إعدادات الذكاء ← Gemini: ادخل aistudio.google.com بحساب Google، أنشئ مفتاح API، انسخه والصقه هنا. مجاني ولا يحتاج بطاقة ائتمان.",
+    as_privacy:"تُحفظ مستنداتك على هاتفك فقط، في تخزين المتصفح. لا يوجد خادم لـ SkanNest. لا يُرسل إلى الذكاء الاصطناعي إلا ما تطلبه صراحة، والمفتاح محفوظ مشفّرًا.",
+    as_theme:"🎨 في الأعلى يغيّر اللون، و🌙/☀️ يبدّل بين الداكن والفاتح. اللغة في الإعدادات.",
+    as_search:"في شاشة المستندات بحث يجد الكلمات داخل النص أيضًا. ويمكنك ببساطة أن تكتب لي «ابحث تأمين».",
   }
 };
 
@@ -1795,6 +2241,7 @@ async function cleanupOrphanMedia(){
   const used=new Set();
   for(const d of state.docs||[]) for(const p of d.pages||[]) if(isMediaRef(p)) used.add(mediaIdFromRef(p));
   for(const t of state.trash||[]) for(const p of (t.doc&&t.doc.pages)||[]) if(isMediaRef(p)) used.add(mediaIdFromRef(p));
+  if(typeof undoRefs==="function") for(const p of undoRefs()) if(isMediaRef(p)) used.add(mediaIdFromRef(p));   // keep what "Undo" may bring back
   const keys=await Store.mediaKeys();
   for(const id of keys){
     if(!used.has(String(id))){
@@ -1897,13 +2344,13 @@ let _modalOpenedAt=0;
 function showModal(html){
   const root = document.getElementById("modalRoot");
   root.innerHTML = `<div class="modal-bg open" onclick="if(event.target===this)closeModal()"><div class="modal" role="dialog" aria-modal="true">${html}</div></div>`;
-  _modalOpenedAt=Date.now();
+  _modalOpenedAt=Date.now(); if(typeof asstSync==="function") asstSync();
   _modalReturnFocus=document.activeElement;
   setTimeout(()=>{ const f=root.querySelector(".modal input,.modal textarea,.modal select,.modal button,.modal a[href]"); if(f && !f.matches("input,textarea")) f.focus({preventScroll:true}); },40);
   syncHistory();
 }
 let _modalReturnFocus=null;
-function closeModal(){ document.getElementById("modalRoot").innerHTML = ""; try{ _modalReturnFocus&&_modalReturnFocus.focus&&_modalReturnFocus.focus({preventScroll:true}); }catch(e){} _modalReturnFocus=null; }
+function closeModal(){ document.getElementById("modalRoot").innerHTML = ""; setTimeout(()=>{ if(typeof asstSync==="function") asstSync(); },0); try{ _modalReturnFocus&&_modalReturnFocus.focus&&_modalReturnFocus.focus({preventScroll:true}); }catch(e){} _modalReturnFocus=null; }
 function modalOpen(){ return !!document.querySelector("#modalRoot .modal-bg"); }
 // On phones the tap that opens a window sends a late click that lands inside it.
 document.addEventListener("click",e=>{
@@ -1958,7 +2405,11 @@ function syncHistory(){
 window.addEventListener('popstate',function(){
   if(hist.ignore>0){ hist.ignore--; return; }
   hist.guard=false;
+  if(lockIsShown()){                                                  // lock screen: same as Home — press again to exit
+    toast(T('pressAgainExit')); exitArm=setTimeout(function(){ exitArm=0; syncHistory(); },2000); return;
+  }
   if(!state.onboarded){ if(onbStep>0){ onbStep--; renderApp(); } else finishOnboarding(); }
+  else if(window.AppNestAssistant && AppNestAssistant.isOpen()) AppNestAssistant.close();   // assistant panel is the top layer
   else if(modalOpen()) closeModal();                                   // top window only
   else if(typeof fsPlacing!=="undefined" && fsPlacing) fsConfirmPlace(); // placement mode = a window
   else if(typeof cropEditing!=="undefined" && cropEditing) toggleCropEdit();
@@ -2347,7 +2798,8 @@ function renderSettings(){
       <label class="fld">${T('theme')}</label>
       <button class="btn outline" onclick="openThemePicker()">🎨 ${T('theme')} / ${T('mode')}</button>
     </div>
-    <div class="card">
+    ${lockCardHtml()}
+    <div class="card" data-asst="storage">
       <h3>💾 ${tr('אחסון מסמכים','Document storage')}</h3>
       <p style="color:var(--text-dim);font-size:13px;line-height:1.6">${tr('בחר אם SkanNest תשמור את המסמכים בתוך האחסון המקומי של הדפדפן, או תשמור בנוסף עותק מסודר בתיקייה אמיתית במכשיר.','Choose whether SkanNest keeps documents in local browser storage, or also maintains an organized copy in a real device folder.')}</p>
       <div class="row-between" style="padding:10px 0;border-bottom:1px solid var(--border)"><span>${tr('מצב נוכחי','Current mode')}</span><b>${state.storage?.mode==='device'?'📁 '+(state.storage.folderName||'SkanNest'):'🗄️ '+(tr('IndexedDB בדפדפן','Browser IndexedDB'))}</b></div>
@@ -2371,7 +2823,7 @@ function renderSettings(){
       </div>
       <p style="color:var(--text-dim);font-size:12px;line-height:1.6;margin-top:10px">${T('offl_explain')}</p>
     </div>
-    <div class="card">
+    <div class="card" data-asst="backup">
       <h3>${T('backup')}</h3>
       <div class="btn-row">
         <button class="btn secondary" onclick="exportBackup()">⬇️ ${T('export_backup')}</button>
@@ -2386,7 +2838,7 @@ function renderSettings(){
     <div class="badge-foot">v${VERSION} · <span class="g">AppNest</span></div>
   </div>`;
 }
-function setLang(l){ state.lang=l; saveState(); applyTheme(); renderApp(); }
+function setLang(l){ state.lang=l; saveState(); applyTheme(); renderApp(); try{ window.AppNestAssistant && AppNestAssistant.refresh(); }catch(e){} }
 
 /* ---------- Backup / restore ---------- */
 async function exportBackup(){
@@ -3197,13 +3649,26 @@ function applySmartSuggestion(text){
   if(s.name && nm && !nm.dataset.touched) nm.value=s.name;
   box.innerHTML=`<div class="smart-chip">💡 ${T('smart_suggest')}: <b>${esc(s.name||T('cat_'+(s.cat||'general')))}</b>${s.expiry?` · ⏰ ${T('expiry_found',{d:String(s.expiry.d).padStart(2,"0")+"/"+String(s.expiry.mo).padStart(2,"0")+"/"+s.expiry.y})}`:''}</div>`;
 }
-async function commitSaveDoc(){
-  const name = document.getElementById("sdName").value.trim() || T('cat_general');
-  const cat = document.getElementById("sdCat").value;
+async function commitSaveDoc(force){
+  const nmEl=document.getElementById("sdName"), ctEl=document.getElementById("sdCat");
+  const name = force ? pendingSave._name : (nmEl.value.trim() || T('cat_general'));
+  const cat = force ? pendingSave._cat : ctEl.value;
+  const fp = force ? pendingSave._fp : await pageFingerprint(scanPages[0]);
+  if(!force){
+    const dup = await findDuplicate(fp, scanPages.length);
+    if(dup){
+      pendingSave._name=name; pendingSave._cat=cat; pendingSave._fp=fp;
+      showModal(`<h3>🧐 ${T('dup_title')}</h3><p style="color:var(--text-dim)">${T('dup_d',{n:esc(dup.name),d:fmtDate(dup.created)})}</p>
+        <img src="${pageSrc(dup.pages[0])}" alt="" style="max-height:160px;border-radius:10px;border:1px solid var(--border);display:block;margin:8px auto">
+        <div class="btn-row"><button class="btn secondary" onclick="closeModal();scanPages=[];lastCapturedRaw=null;go('docview','${dup.id}')">${T('dup_open')}</button>
+        <button class="btn" onclick="commitSaveDoc(true)">${T('dup_save')}</button></div>`);
+      return;
+    }
+  }
   const doc = {
     id:"d"+Date.now(), name, cat,
     pages:[...scanPages], ocr:pendingSave.ocr||"",
-    created:Date.now(), fav:false, groupId:""
+    created:Date.now(), fav:false, groupId:"", fp:fp||""
   };
   state.docs.unshift(doc);
   await saveState();
@@ -3512,13 +3977,13 @@ async function rotateDocPage(id,i){
   const img=await loadImg(pageSrc(d.pages[i])||await pageSrcAsync(d.pages[i]));
   const c=document.createElement("canvas"); c.width=img.naturalHeight; c.height=img.naturalWidth;
   const x=c.getContext("2d"); x.translate(c.width,0); x.rotate(Math.PI/2); x.drawImage(img,0,0);
-  d.pages[i]=c.toDataURL("image/jpeg",0.92); d.modified=Date.now();
-  await saveState(); await hydrateMediaUrls(); await maybeSyncDocumentToDevice(d); renderApp();
+  undoPush("rot",id); d.pages[i]=c.toDataURL("image/jpeg",0.92); d.modified=Date.now(); d.fp="";
+  await saveState(); await hydrateMediaUrls(); await maybeSyncDocumentToDevice(d); renderApp(); undoShow();
 }
 async function moveDocPage(id,i,dir){
   const d=getDoc(id); if(!d) return; const j=i+dir; if(j<0||j>=d.pages.length) return;
-  [d.pages[i],d.pages[j]]=[d.pages[j],d.pages[i]]; d.modified=Date.now();
-  await saveState(); await maybeSyncDocumentToDevice(d); renderApp();
+  undoPush("move",id); [d.pages[i],d.pages[j]]=[d.pages[j],d.pages[i]]; d.modified=Date.now(); d.fp="";
+  await saveState(); await maybeSyncDocumentToDevice(d); renderApp(); undoShow();
 }
 function openSplitDoc(id){
   const d=getDoc(id); if(!d) return;
@@ -3723,6 +4188,7 @@ function renderDocs(){
     ${renderLibraryFilters()}
     ${renderCurrentGroupActions()}
     <div class="search-bar"><span class="si">🔍</span><input type="search" placeholder="${T('search_docs')}" value="${esc(docSearch)}" oninput="docSearch=this.value;document.getElementById('docList').innerHTML=renderDocListInner()"></div>
+    ${docsWithoutText().length?`<button class="btn outline" style="margin-bottom:12px" onclick="openBuildIndex()">🔎 ${T('search_index',{n:docsWithoutText().length})}</button>`:''}
     <div id="docList">${renderDocListInner()}</div>${renderBulkBar()}
   </div>`;
 }
@@ -3750,10 +4216,10 @@ function confirmDeleteGroup(gid){ const g=(state.groups||[]).find(x=>x.id===gid)
 async function deleteGroupOnly(gid){ for(const d of state.docs) if(d.groupId===gid)d.groupId=''; state.groups=(state.groups||[]).filter(g=>g.id!==gid); docViewFilter='all'; await saveState(); closeModal(); renderApp(); }
 function setDocFilter(f){docViewFilter=f;docSelected.clear();renderApp();}
 function toggleSelectMode(){ if(docSelected.size) docSelected.clear(); else { const first=filteredDocs()[0]; if(first) docSelected.add(first.id); } renderApp(); }
-function filteredDocs(){ const q=docSearch.toLowerCase(); return state.docs.filter(d=>docMatchesFilter(d)&&(!q||d.name.toLowerCase().includes(q)||(d.ocr||'').toLowerCase().includes(q)||T('cat_'+d.cat).toLowerCase().includes(q)||(groupName(d.groupId)||'').toLowerCase().includes(q)||(d.signed&&T('signed_docs').toLowerCase().includes(q)))); }
+function filteredDocs(){ const terms=searchTerms(docSearch); return state.docs.filter(d=>docMatchesFilter(d)&&docMatchesQuery(d,terms)); }
 function renderDocCards(list){return list.map(d=>`<div class="doc-item ${docSelected.has(d.id)?'selected':''}" onclick="docCardClick(event,'${d.id}')" oncontextmenu="event.preventDefault();editDoc('${d.id}')" ontouchstart="docPressStart('${d.id}')" ontouchend="docPressEnd()">
   ${docSelected.size?`<input class="doc-check" type="checkbox" ${docSelected.has(d.id)?'checked':''} onclick="event.stopPropagation();toggleDocSelected('${d.id}')">`:''}
-  <img class="doc-thumb" src="${pageSrc(d.pages[0])}" alt=""><div class="doc-meta"><div class="t">${d.fav?'⭐ ':''}${d.signed?'✍️ ':''}${esc(d.name)}</div><div class="s">${fmtDate(d.created)} · ${d.pages.length} ${T('pages')} ${d.ocr?'· 🔤':''}</div><div style="margin-top:5px"><span class="chip gold">${d.signed?'✍️ '+T('signed_docs'):'🏷️ '+(tr('קטגוריה: ','Category: '))+T('cat_'+d.cat)}</span>${d.groupId?`<span class="chip">📁 ${tr('קבוצה: ','Group: ')}${esc(groupName(d.groupId))}</span>`:''}</div></div>
+  <img class="doc-thumb" src="${pageSrc(d.pages[0])}" alt=""><div class="doc-meta"><div class="t">${d.fav?'⭐ ':''}${d.signed?'✍️ ':''}${esc(d.name)}</div><div class="s">${fmtDate(d.created)} · ${d.pages.length} ${T('pages')} ${d.ocr?'· 🔤':''}</div><div style="margin-top:5px"><span class="chip gold">${d.signed?'✍️ '+T('signed_docs'):'🏷️ '+(tr('קטגוריה: ','Category: '))+T('cat_'+d.cat)}</span>${d.groupId?`<span class="chip">📁 ${tr('קבוצה: ','Group: ')}${esc(groupName(d.groupId))}</span>`:''}</div>${searchSnippet(d,searchTerms(docSearch))}</div>
   <button class="icon-btn" style="flex:0 0 40px" onclick="event.stopPropagation();toggleFavorite('${d.id}')" title="Favorite">${d.fav?'★':'☆'}</button></div>`).join('');}
 function docCardClick(e,id){ if(docSelected.size){toggleDocSelected(id);} else openDoc(id); }
 function toggleDocSelected(id){docSelected.has(id)?docSelected.delete(id):docSelected.add(id);renderApp();}
@@ -3787,7 +4253,7 @@ async function importDocumentsToGroup(gid){
   }catch(e){ toast('⚠️ '+e.message); }
 }
 async function runDocumentImport(gid,totalPages=0){
-  closeModal(); let count=0,donePages=0;
+  closeModal(); let count=0,donePages=0,dupCount=0;
   try{
     if(!totalPages){ for(const f of pendingImportFiles) totalPages += f.type==='application/pdf' ? 1 : 1; }
     for(const f of pendingImportFiles){
@@ -3805,9 +4271,10 @@ async function runDocumentImport(gid,totalPages=0){
         finally{ URL.revokeObjectURL(objectUrl); }
         donePages++;
       }
-      if(pages.length){ const d={id:'d'+Date.now()+Math.random().toString(36).slice(2,5),name:(f.name||'Document').replace(/\.[^.]+$/,''),cat:'other',pages,ocr:'',created:Date.now(),fav:false,groupId:gid||''};state.docs.unshift(d);count++; }
+      if(pages.length){ const fp=await pageFingerprint(pages[0]); if(await findDuplicate(fp,pages.length)) dupCount++; const d={id:'d'+Date.now()+Math.random().toString(36).slice(2,5),name:(f.name||'Document').replace(/\.[^.]+$/,''),cat:'other',pages,ocr:'',created:Date.now(),fav:false,groupId:gid||'',fp};state.docs.unshift(d);count++; }
     }
     await saveState(); pendingImportFiles=[]; renderApp(); toast((tr('✓ הועלו ','✓ Imported '))+count);
+    if(dupCount) setTimeout(()=>toast(T('dup_import',{n:dupCount})),2700);
   }catch(e){ toast('⚠️ '+e.message); }
 }
 let _pressTimer;
@@ -3831,7 +4298,7 @@ function renderDocView(id){
     <p class="screen-sub">${fmtDate(d.created)} · ${T('cat_'+d.cat)} · ${d.pages.length} ${T('pages')}</p>
     <div class="btn-row" style="flex-wrap:wrap">
       <button class="btn" onclick='exportPDF(getDoc("${d.id}"))'>📄 PDF</button>
-      <button class="btn secondary" onclick='exportPDF(getDoc("${d.id}"),{searchable:true})'>🔎 ${T('pdf_searchable')}</button>
+      <button class="btn secondary" data-asst="searchable" onclick='exportPDF(getDoc("${d.id}"),{searchable:true})'>🔎 ${T('pdf_searchable')}</button>
       <button class="btn secondary" onclick='exportWord(getDoc("${d.id}"))'>📝 Word</button>
     </div>
     <div class="btn-row" style="flex-wrap:wrap">
@@ -3847,9 +4314,9 @@ function renderDocView(id){
     <div class="btn-row" style="flex-wrap:wrap">
       ${d.pages.length>1?`<button class="btn outline" onclick="openSplitDoc('${d.id}')">✂️ ${T('pdf_split')}</button>`:''}
       <button class="btn outline" onclick="compressDoc('${d.id}')">🗜️ ${T('pdf_compress')}</button>
-      ${docExpiry(d)?`<button class="btn outline" onclick="downloadExpiryIcs('${d.id}')">⏰ ${T('expiry_remind')}</button>`:''}
+      ${docExpiry(d)?`<button class="btn outline" data-asst="expiry" onclick="downloadExpiryIcs('${d.id}')">⏰ ${T('expiry_remind')}</button>`:''}
     </div>
-    ${d.ocr?`<div class="card" style="margin-top:16px"><h3>${T('ocr_text')} <button class="help-link" onclick='copyText(getDoc("${d.id}").ocr)'>📋</button> <button class="help-link" onclick="translateDoc('${d.id}')">🌐 ${T('translate')}</button></h3><div style="white-space:pre-wrap;font-size:14px;line-height:1.7;max-height:200px;overflow:auto;color:var(--text-dim)">${esc(d.ocr)}</div></div>`:`<button class="btn secondary" style="margin-top:16px" onclick="ocrExistingDoc('${d.id}')">🔤 ${T('run_ocr')}</button>`}
+    ${d.ocr?`<div class="card" style="margin-top:16px"><h3>${T('ocr_text')} <button class="help-link" onclick='copyText(getDoc("${d.id}").ocr)'>📋</button> <button class="help-link" onclick="translateDoc('${d.id}')">🌐 ${T('translate')}</button></h3><div style="white-space:pre-wrap;font-size:14px;line-height:1.7;max-height:200px;overflow:auto;color:var(--text-dim)">${esc(d.ocr)}</div></div>`:`<button class="btn secondary" data-asst="ocr" style="margin-top:16px" onclick="ocrExistingDoc('${d.id}')">🔤 ${T('run_ocr')}</button>`}
     <div style="margin-top:18px">
       ${d.pages.map((p,i)=>`<div style="position:relative;margin-bottom:12px"><img src="${pageSrc(p)}" alt="${T('page_n',{n:i+1})}" style="width:100%;border-radius:12px;border:1px solid var(--border)">
         <div class="page-tools">
@@ -3898,7 +4365,7 @@ async function doDelDoc(id){
   state.trash=Array.isArray(state.trash)?state.trash:[];
   state.trash.unshift({doc:d, deletedAt:Date.now()});
   state.docs=state.docs.filter(x=>x.id!==id);
-  await saveState(); closeModal(); go('docs'); toast(T('moved_to_trash'));
+  _undo={kind:"del_doc", id}; await saveState(); closeModal(); go('docs'); undoShow();
 }
 /* ---------- Recycle bin (part ח׳ §5) ---------- */
 const TRASH_DAYS=30;
@@ -3945,7 +4412,7 @@ function confirmEmptyTrash(){
 }
 async function delDocPage(id,i){
   const d=getDoc(id); if(!d||d.pages.length<=1) { toast("⚠️ 1"); return; }
-  d.pages.splice(i,1); await saveState(); await maybeSyncDocumentToDevice(d); renderApp();
+  undoPush("del_page",id); d.pages.splice(i,1); d.fp=""; await saveState(); await maybeSyncDocumentToDevice(d); renderApp(); undoShow();
 }
 async function ocrExistingDoc(id){
   const d=getDoc(id); if(!d) return;
@@ -5287,8 +5754,474 @@ function renderApp(arg){
   app.innerHTML = html + (showTabs?tabBar():"") + storageBanner();
   if(currentScreen==="scan"){ renderPageStrip(); renderScanActions(); }
   if(currentScreen==="fillsign" && fsPages.length){ setTimeout(fsRenderAllAnnos,50); }
+  asstSync();
 }
 let _lastDocId=null;
+
+
+/* ================= 2.1: app lock · better search · duplicates · undo · assistant map ================= */
+
+/* ---------- Small helpers ---------- */
+function b64FromBuf(buf){ const u=new Uint8Array(buf); let s=""; for(let i=0;i<u.length;i++) s+=String.fromCharCode(u[i]); return btoa(s); }
+function bufFromB64(b){ const s=atob(b); const u=new Uint8Array(s.length); for(let i=0;i<s.length;i++) u[i]=s.charCodeAt(i); return u.buffer; }
+function lsGet(k){ try{ return JSON.parse(localStorage.getItem(k)||"null"); }catch(e){ return null; } }
+function lsSet(k,v){ try{ if(v==null) localStorage.removeItem(k); else localStorage.setItem(k,JSON.stringify(v)); return true; }catch(e){ return false; } }
+
+/* ---------- App lock (PIN + optional fingerprint) ----------
+   Honest scope: a privacy screen in front of the app. Documents are not re-encrypted.
+   The PIN itself is never stored — only a salted PBKDF2-SHA256 check value. */
+const LOCK_KEY="skannest_lock", LOCK_FAIL_KEY="skannest_lock_fail";
+let _lockShown=false, _lockBuf="", _hiddenAt=0, _afterUnlock=[];
+function lockCfg(){ const c=lsGet(LOCK_KEY); return c && c.hash && c.salt ? c : null; }
+function lockOn(){ return !!lockCfg(); }
+function lockIsShown(){ return _lockShown; }
+async function pinHash(pin, saltB64, iter){
+  const km=await crypto.subtle.importKey("raw", new TextEncoder().encode(pin), "PBKDF2", false, ["deriveBits"]);
+  const bits=await crypto.subtle.deriveBits({name:"PBKDF2", hash:"SHA-256", salt:bufFromB64(saltB64), iterations:iter}, km, 256);
+  return b64FromBuf(bits);
+}
+async function lockSetPin(pin){
+  const salt=b64FromBuf(crypto.getRandomValues(new Uint8Array(16))), iter=150000;
+  const old=lockCfg()||{};
+  return lsSet(LOCK_KEY,{v:1, salt, iter, hash:await pinHash(pin,salt,iter), len:pin.length, bio:old.bio||null, after:(old.after!=null?old.after:1)});
+}
+async function lockCheckPin(pin){ const c=lockCfg(); if(!c) return true; return (await pinHash(pin,c.salt,c.iter))===c.hash; }
+function lockFailState(){ return lsGet(LOCK_FAIL_KEY)||{n:0,until:0}; }
+function lockWaitLeft(){ return Math.max(0, Math.ceil((lockFailState().until-Date.now())/1000)); }
+function lockNoteFail(){
+  const f=lockFailState(); f.n++;
+  if(f.n>=5) f.until=Date.now()+30000*Math.pow(2,Math.min(5,f.n-5));   // 30s, 60s, 2m … max 16m
+  lsSet(LOCK_FAIL_KEY,f);
+}
+function lockValidPin(p){ return /^\d{4,8}$/.test(p); }
+
+function lockNow(){
+  if(!lockOn() || _lockShown) return;
+  _lockShown=true; _lockBuf="";
+  try{ if(window.AppNestAssistant) AppNestAssistant.close(); }catch(e){}
+  if(typeof modalOpen==="function" && modalOpen()) closeModal();
+  document.body.classList.add("locked"); document.body.classList.remove("lock-veil");
+  let root=document.getElementById("lockRoot");
+  if(!root){ root=document.createElement("div"); root.id="lockRoot"; document.body.appendChild(root); }
+  renderLock();
+  asstSync();
+  const c=lockCfg(); if(c && c.bio) setTimeout(()=>lockBio(true),350);
+}
+function renderLock(msg){
+  const root=document.getElementById("lockRoot"); if(!root) return;
+  const c=lockCfg()||{len:4};
+  const wait=lockWaitLeft();
+  const dots=Array.from({length:c.len||4},(_,i)=>`<span class="lk-dot ${i<_lockBuf.length?'on':''}"></span>`).join("");
+  const k=(v,lbl,aria)=>`<button class="lk-key" onclick="lockKey('${v}')" aria-label="${aria||lbl}">${lbl}</button>`;
+  root.innerHTML=`<div class="lk-wrap" role="dialog" aria-modal="true" aria-label="${T('lock_locked')}">
+    <div class="lk-logo">🔒</div><h2>${T('lock_locked')}</h2>
+    <p class="lk-msg" aria-live="polite">${wait?T('lock_wait',{s:wait}):(msg||T('lock_enter'))}</p>
+    <div class="lk-dots">${dots}</div>
+    <div class="lk-pad">${[1,2,3,4,5,6,7,8,9].map(n=>k(n,n)).join("")}
+      ${c.bio?`<button class="lk-key" onclick="lockBio()" aria-label="${T('lock_bio_use')}">👆</button>`:'<span></span>'}
+      ${k(0,0)}${k('del','⌫',T('delete'))}</div>
+    <button class="lk-forgot" onclick="lockForgot()">${T('lock_forgot')}</button></div>`;
+  if(wait) setTimeout(()=>{ if(_lockShown) renderLock(); },1000);
+}
+async function lockKey(v){
+  if(lockWaitLeft()) { renderLock(); return; }
+  if(v==="del"){ _lockBuf=_lockBuf.slice(0,-1); renderLock(); return; }
+  const c=lockCfg(); if(!c){ lockUnlock(); return; }
+  if(_lockBuf.length>=8) return;
+  _lockBuf+=String(v); renderLock();
+  if(_lockBuf.length===(c.len||4)){
+    const ok=await lockCheckPin(_lockBuf); _lockBuf="";
+    if(ok) lockUnlock();
+    else { lockNoteFail(); renderLock(T('lock_wrong')); const w=document.querySelector(".lk-dots"); if(w){ w.classList.add("shake"); } }
+  }
+}
+function lockUnlock(){
+  _lockShown=false; lsSet(LOCK_FAIL_KEY,null);
+  const root=document.getElementById("lockRoot"); if(root) root.remove();
+  document.body.classList.remove("locked","lock-veil");
+  const q=_afterUnlock; _afterUnlock=[]; q.forEach(f=>{ try{ f(); }catch(e){} });
+  asstSync();
+}
+async function lockBioAvailable(){
+  try{ return !!(window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); }catch(e){ return false; }
+}
+async function lockBio(auto){
+  const c=lockCfg(); if(!c||!c.bio||lockWaitLeft()) return;
+  try{
+    const cred=await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)), timeout:60000,
+      allowCredentials:[{type:"public-key", id:bufFromB64(c.bio)}], userVerification:"required"}});
+    if(cred) lockUnlock();
+  }catch(e){ if(!auto) renderLock(T('lock_enter')); }
+}
+async function lockBioRegister(){
+  if(!(await lockBioAvailable())){ toast(T('lock_bio_na')); return; }
+  try{
+    const cred=await navigator.credentials.create({publicKey:{
+      challenge:crypto.getRandomValues(new Uint8Array(32)),
+      rp:{name:"SkanNest"}, user:{id:crypto.getRandomValues(new Uint8Array(16)), name:"skannest", displayName:"SkanNest"},
+      pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],
+      authenticatorSelection:{authenticatorAttachment:"platform", userVerification:"required", residentKey:"discouraged"},
+      timeout:60000, attestation:"none"}});
+    const c=lockCfg(); c.bio=b64FromBuf(cred.rawId); lsSet(LOCK_KEY,c);
+    toast(T('lock_bio_ok')); renderApp();
+  }catch(e){ toast("⚠️ "+T('lock_bio_na')); }
+}
+function lockForgot(){
+  const root=document.getElementById("lockRoot"); if(!root) return;
+  root.innerHTML=`<div class="lk-wrap"><div class="lk-logo">🔑</div><h2>${T('lock_forgot')}</h2>
+    <p class="lk-msg" style="max-width:340px;line-height:1.7">${T('lock_forgot_d')}</p>
+    <button class="btn secondary" onclick="renderLock()">${T('back')}</button>
+    <button class="btn danger" style="margin-top:10px" onclick="lockEraseAll()">${T('lock_erase')}</button></div>`;
+}
+async function lockEraseAll(){
+  lsSet(LOCK_KEY,null); lsSet(LOCK_FAIL_KEY,null);
+  await doClearAll();
+  lockUnlock();
+}
+/* settings UI */
+function lockCardHtml(){
+  const c=lockCfg();
+  const afterOpts=[0,1,5,15].map(m=>`<option value="${m}" ${c&&c.after===m?'selected':''}>${m===0?T('lock_after_0'):T('lock_after_m',{n:m})}</option>`).join("");
+  return `<div class="card" data-asst="lock"><h3>🔒 ${T('lock_title')} · <span style="color:${c?'var(--gold)':'var(--text-dim)'}">${c?T('lock_status_on'):T('lock_status_off')}</span></h3>
+    <p style="color:var(--text-dim);font-size:13px;line-height:1.6">${T('lock_desc')}</p>
+    ${c?`<label class="fld">${T('lock_after')}</label><select onchange="lockSetAfter(this.value)">${afterOpts}</select>
+      <div class="btn-row" style="margin-top:10px;flex-wrap:wrap">
+        <button class="btn secondary" onclick="lockAskCurrent('change')">🔢 ${T('lock_change')}</button>
+        ${c.bio?`<button class="btn secondary" onclick="lockBioRemove()">👆✕ ${T('lock_bio_remove')}</button>`:`<button class="btn secondary" onclick="lockBioRegister()">👆 ${T('lock_bio_add')}</button>`}
+        <button class="btn outline" onclick="lockAskCurrent('off')">🔓 ${T('lock_off_btn')}</button></div>`
+      :`<button class="btn" onclick="lockSetupStart()">🔒 ${T('lock_on_btn')}</button>`}
+  </div>`;
+}
+function lockSetAfter(v){ const c=lockCfg(); if(!c) return; c.after=+v; lsSet(LOCK_KEY,c); }
+function lockBioRemove(){ const c=lockCfg(); if(!c) return; c.bio=null; lsSet(LOCK_KEY,c); renderApp(); }
+function lockPinInput(id,ph){ return `<input type="password" id="${id}" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="${ph}" style="letter-spacing:6px;text-align:center;font-size:20px">`; }
+function lockSetupStart(){
+  showModal(`<h3>🔒 ${T('lock_title')}</h3>
+    <label class="fld">${T('lock_new_pin')}</label>${lockPinInput('lkP1','••••')}
+    <label class="fld">${T('lock_repeat')}</label>${lockPinInput('lkP2','••••')}
+    <p id="lkErr" style="color:var(--danger);font-size:13px;min-height:18px"></p>
+    <div class="btn-row"><button class="btn secondary" onclick="closeModal()">${T('cancel')}</button>
+    <button class="btn" onclick="lockSetupSave()">${T('save')}</button></div>`);
+}
+async function lockSetupSave(){
+  const a=(document.getElementById('lkP1')||{}).value||"", b=(document.getElementById('lkP2')||{}).value||"", err=document.getElementById('lkErr');
+  if(!lockValidPin(a)){ err.textContent=T('lock_short'); return; }
+  if(a!==b){ err.textContent=T('lock_mismatch'); return; }
+  if(!(await lockSetPin(a))){ err.textContent=T('save_fail'); return; }
+  closeModal(); toast(T('lock_enabled')); renderApp();
+  if(await lockBioAvailable() && !lockCfg().bio){
+    showModal(`<h3>👆 ${T('lock_bio_add')}?</h3><div class="btn-row"><button class="btn secondary" onclick="closeModal()">${T('cancel')}</button>
+      <button class="btn" onclick="closeModal();lockBioRegister()">${T('confirm')}</button></div>`);
+  }
+}
+function lockAskCurrent(next){
+  showModal(`<h3>🔒 ${T('lock_current')}</h3>${lockPinInput('lkCur','••••')}
+    <p id="lkErr" style="color:var(--danger);font-size:13px;min-height:18px"></p>
+    <div class="btn-row"><button class="btn secondary" onclick="closeModal()">${T('cancel')}</button>
+    <button class="btn" onclick="lockAskCurrentOk('${next}')">${T('confirm')}</button></div>`);
+}
+async function lockAskCurrentOk(next){
+  const err=document.getElementById('lkErr');
+  if(lockWaitLeft()){ err.textContent=T('lock_wait',{s:lockWaitLeft()}); return; }
+  if(!(await lockCheckPin((document.getElementById('lkCur')||{}).value||""))){ lockNoteFail(); err.textContent=T('lock_wrong'); return; }
+  lsSet(LOCK_FAIL_KEY,null);
+  if(next==="off"){ lsSet(LOCK_KEY,null); closeModal(); toast(T('lock_disabled')); renderApp(); }
+  else lockSetupStart();
+}
+document.addEventListener("visibilitychange",()=>{
+  if(!lockOn()) return;
+  if(document.visibilityState==="hidden"){ _hiddenAt=Date.now(); if(!_lockShown) document.body.classList.add("lock-veil"); }
+  else{
+    const c=lockCfg(); const mins=c&&c.after!=null?c.after:1;
+    if(!_lockShown && _hiddenAt && Date.now()-_hiddenAt>=mins*60000) lockNow();
+    else document.body.classList.remove("lock-veil");
+  }
+});
+function afterUnlock(fn){ if(_lockShown) _afterUnlock.push(fn); else fn(); }
+
+/* ---------- Search: Hebrew-aware, every word, with a snippet from inside the text ---------- */
+const FINALS={"ך":"כ","ם":"מ","ן":"נ","ף":"פ","ץ":"צ"};
+function normWithMap(s){
+  s=String(s||""); let out="", map=[], lastSpace=true;
+  for(let i=0;i<s.length;i++){
+    let ch=s[i];
+    if(/[֑-ׇ‎‏‪-‮⁦-⁩"'״׳`]/.test(ch)) continue;
+    if(/\s/.test(ch)){ if(lastSpace) continue; ch=" "; lastSpace=true; } else lastSpace=false;
+    ch=FINALS[ch]||ch.toLowerCase();
+    out+=ch; map.push(i);
+  }
+  return {n:out, map};
+}
+function normSearch(s){ return normWithMap(s).n.trim(); }
+function searchTerms(q){ return normSearch(q).split(" ").filter(Boolean); }
+function docHaystack(d){ return normSearch([d.name, d.ocr||"", T('cat_'+d.cat), groupName(d.groupId)||"", d.signed?T('signed_docs'):""].join(" \n ")); }
+function docMatchesQuery(d,terms){ if(!terms.length) return true; const h=docHaystack(d); return terms.every(t=>h.includes(t)); }
+function searchSnippet(d,terms){
+  if(!terms.length || !d.ocr) return "";
+  const nm=normSearch(d.name); if(terms.every(t=>nm.includes(t))) return "";
+  const {n,map}=normWithMap(d.ocr); let at=-1, len=0;
+  for(const t of terms){ const i=n.indexOf(t); if(i>=0){ at=i; len=t.length; break; } }
+  if(at<0) return "";
+  const s=map[at], e=map[Math.min(map.length-1, at+len-1)]+1, src=d.ocr;
+  const a=Math.max(0,s-40), b=Math.min(src.length,e+50);
+  return `<div class="snip">🔤 ${a>0?'…':''}${esc(src.slice(a,s))}<mark>${esc(src.slice(s,e))}</mark>${esc(src.slice(e,b))}${b<src.length?'…':''}</div>`;
+}
+function docsWithoutText(){ return state.docs.filter(d=>!(d.ocr||"").trim() && d.pages && d.pages.length); }
+let _indexStop=false, _indexing=false;
+function openBuildIndex(){
+  const n=docsWithoutText().length; if(!n) return;
+  showModal(`<h3>🔎 ${T('search_index',{n})}</h3><p style="color:var(--text-dim);font-size:13px;line-height:1.7">${T('search_index_d')}</p>
+    <p id="idxProg" style="color:var(--gold);font-weight:600;min-height:20px"></p>
+    <div class="btn-row"><button class="btn secondary" onclick="_indexStop=true;closeModal()">${T('cancel')}</button>
+    <button class="btn" id="idxGo" onclick="buildSearchIndex()">${T('search_index_run')}</button></div>`);
+}
+async function buildSearchIndex(){
+  if(_indexing) return; _indexing=true; _indexStop=false;
+  const list=docsWithoutText(), lc=ocrLangForApp(); let done=0;
+  const go_=document.getElementById("idxGo"); if(go_){ go_.disabled=true; }
+  try{
+    await loadTesseract();
+    for(let i=0;i<list.length && !_indexStop;i++){
+      const d=list[i]; const p=document.getElementById("idxProg"); if(p) p.textContent=T('search_index_prog',{n:i+1,t:list.length});
+      let text="";
+      for(const pg of d.pages){
+        if(_indexStop) break;
+        const prepped=await preprocessForOCR(pageSrc(pg)||await pageSrcAsync(pg));
+        const r=await window.Tesseract.recognize(prepped,lc,tessOpts(lc)); text+=(r.data.text||"")+"\n\n";
+      }
+      if(_indexStop) break;
+      const live=getDoc(d.id); if(live){ live.ocr=text.trim()||" "; done++; await saveState(); }
+    }
+  }catch(e){ toast("⚠️ "+e.message); }
+  _indexing=false;
+  if(modalOpen()) closeModal();
+  if(done){ toast(T('search_index_done',{n:done})); if(currentScreen==="docs") renderApp(); }
+}
+
+/* ---------- Duplicate detection (difference hash of the first page) ---------- */
+async function pageFingerprint(ref){
+  try{
+    const img=await loadImg(typeof ref==="string" && ref.startsWith("data:") ? ref : (pageSrc(ref)||await pageSrcAsync(ref)));
+    const c=document.createElement("canvas"); c.width=9; c.height=8; const x=c.getContext("2d",{willReadFrequently:true});
+    x.drawImage(img,0,0,9,8); const d=x.getImageData(0,0,9,8).data; let bits="";
+    for(let y=0;y<8;y++) for(let i=0;i<8;i++){ const p=(y*9+i)*4, q=p+4; bits+=((d[p]*.3+d[p+1]*.59+d[p+2]*.11) > (d[q]*.3+d[q+1]*.59+d[q+2]*.11)) ? "1":"0"; }
+    let hex=""; for(let i=0;i<64;i+=4) hex+=parseInt(bits.slice(i,i+4),2).toString(16);
+    return hex;
+  }catch(e){ return ""; }
+}
+function fpDistance(a,b){ if(!a||!b||a.length!==b.length) return 99; let n=0; for(let i=0;i<a.length;i++){ let v=parseInt(a[i],16)^parseInt(b[i],16); while(v){ n+=v&1; v>>=1; } } return n; }
+async function ensureFingerprints(){
+  let changed=false;
+  for(const d of state.docs){ if(!d.fp && d.pages && d.pages[0]){ d.fp=await pageFingerprint(d.pages[0]); if(d.fp) changed=true; } }
+  if(changed) await saveState();
+}
+async function findDuplicate(fp, pageCount, exceptId){
+  if(!fp) return null; await ensureFingerprints();
+  return state.docs.find(d=>d.id!==exceptId && d.fp && fpDistance(d.fp,fp)<=5 && Math.abs((d.pages||[]).length-pageCount)<=1) || null;
+}
+
+/* ---------- Undo (page tools + delete) ---------- */
+let _undo=null, _undoTimer=0;
+function undoRefs(){ return _undo && _undo.pages ? _undo.pages : []; }
+function undoPush(kind, docId){
+  const d=getDoc(docId); if(!d) return;
+  _undo={kind, id:docId, pages:kind==="del_doc"?null:[...d.pages], ocr:d.ocr, t:Date.now()};
+}
+function undoShow(){
+  if(!_undo) return;
+  let bar=document.getElementById("undoBar");
+  if(!bar){ bar=document.createElement("div"); bar.id="undoBar"; bar.setAttribute("role","status"); document.body.appendChild(bar); }
+  bar.innerHTML=`<span>${T('undo_'+_undo.kind)}</span><button onclick="undoApply()">↩️ ${T('undo')}</button>`;
+  bar.classList.add("show"); clearTimeout(_undoTimer);
+  _undoTimer=setTimeout(undoHide,7000);
+}
+function undoHide(){ const bar=document.getElementById("undoBar"); if(bar) bar.classList.remove("show"); _undo=null; }
+async function undoApply(){
+  const u=_undo; if(!u) return; clearTimeout(_undoTimer);
+  if(u.kind==="del_doc"){
+    const i=(state.trash||[]).findIndex(t=>t.doc && t.doc.id===u.id);
+    if(i>=0){ const t=state.trash.splice(i,1)[0]; state.docs.unshift(t.doc); }
+  }else{
+    const d=getDoc(u.id); if(d){ d.pages=u.pages; d.ocr=u.ocr; d.modified=Date.now(); d.fp=""; }
+  }
+  await saveState(); _undo=null; undoHide(); await hydrateMediaUrls();
+  if(u.kind==="del_doc") go('docview',u.id); else renderApp();
+  toast(T('undo_done'));
+}
+
+/* ---------- AppNest Assistant: the SkanNest map (the engine file stays identical in every app) ---------- */
+let _asstDocOk=false;
+const ASST_SCREENS=[["בית","home"],["מסמכים","docs"],["סריקה","scan"],["מלא וחתום","fillsign"],["עוד","more"],["סורק QR","qr"],
+  ["הגדרות בינה","ai"],["הגדרות","settings"],["סל מחזור","trash"],["אבחון","diag"],["אודות","about"],["פרטיות","privacy"]];
+function asstSync(){
+  const b=document.getElementById("appnest-assistant-btn"); if(!b) return;
+  const hide=!state.onboarded || _lockShown || tabBarHidden() || (typeof modalOpen==="function" && modalOpen());
+  b.style.display=hide?"none":"";
+  if(hide && (_lockShown||!state.onboarded) && window.AppNestAssistant && AppNestAssistant.isOpen()) AppNestAssistant.close();
+}
+function asstClose(){ document.body.classList.remove("asst-peek"); try{ if(window.AppNestAssistant) AppNestAssistant.close(); }catch(e){} }
+/* "peek": the chat shrinks to a short strip so the screen it points at stays visible (camera screens: close fully) */
+function asstPeek(){
+  if(!(window.AppNestAssistant && AppNestAssistant.isOpen())) return;
+  document.body.classList.add("asst-peek");
+  setTimeout(()=>{ const p=document.getElementById("appnest-assistant-panel"); const b=p&&p.children[1]; if(b) b.scrollTop=b.scrollHeight; },60);
+}
+function asstGo(screen,arg){ if(screen==="scan"||screen==="qr") asstClose(); else asstPeek(); go(screen,arg); }
+// a real touch on the chat brings it back to full size (the engine re-focuses its input after every reply, so focus is not a signal)
+document.addEventListener("pointerdown",e=>{ const p=document.getElementById("appnest-assistant-panel"); if(p && p.contains(e.target)) document.body.classList.remove("asst-peek"); },true);
+function asstFlash(sel){
+  setTimeout(()=>{ const el=document.querySelector(sel); if(!el) return;
+    el.scrollIntoView({behavior:"smooth",block:"center"}); el.classList.remove("asst-flash"); void el.offsetWidth; el.classList.add("asst-flash");
+    setTimeout(()=>el.classList.remove("asst-flash"),2600); },250);
+}
+const ASST_FEATURES={
+  lock:["settings",'[data-asst="lock"]'], backup:["settings",'[data-asst="backup"]'], trash:["trash",null], aikey:["ai",null],
+  language:["settings","#setLang"], theme:["more",null], ocr:["docview",'[data-asst="ocr"]'], searchable:["docview",'[data-asst="searchable"]'],
+  sign:["fillsign",null], expiry:["docview",'[data-asst="expiry"]'], search:["docs",".search-bar input"], storage:["settings",'[data-asst="storage"]']
+};
+function asstShow(what){
+  const f=ASST_FEATURES[what]; if(!f) return null;
+  if(f[0]==="docview" && currentScreen!=="docview") return T('asst_need_doc');
+  if(f[0]!==currentScreen) asstGo(f[0]); else asstPeek();
+  if(f[1]) asstFlash(f[1]);
+  return T('asst_shown');
+}
+function asstOpenScan(mode){
+  asstGo("scan");
+  setTimeout(()=>{
+    if(mode==="id"){ const el=document.getElementById("idMode"); if(el && !el.checked){ el.checked=true; idSides=[]; updateIdHint(); } asstFlash("#idMode"); }
+    if(mode==="auto"){ autoCapture=true; _autoState.needChange=false; const el=document.getElementById("autoCap"); if(el) el.checked=true; asstFlash("#autoCap"); }
+  },120);
+  return mode==="id"?T('as_id'):mode==="auto"?T('as_auto'):T('as_scan');
+}
+function asstSearch(q){
+  q=String(q||"").trim(); if(!q) return null;
+  docSearch=q; docViewFilter="all";
+  const n=filteredDocs().length; asstGo("docs");
+  return n?T('asst_found',{n}):T('asst_found0',{q});
+}
+function asstFindDoc(name){
+  const t=searchTerms(name); if(!t.length) return null;
+  return state.docs.find(d=>t.every(x=>normSearch(d.name).includes(x))) || state.docs.find(d=>docMatchesQuery(d,t)) || null;
+}
+function asstOpenDoc(name){ const d=asstFindDoc(name); if(!d) return T('asst_nodoc'); asstGo("docview",d.id); return T('asst_opened',{n:d.name}); }
+function asstCurDoc(){ return currentScreen==="docview" ? getDoc(_lastDocId) : null; }
+
+/* local brain — answers without any AI key, in all 5 languages */
+const ASST_FAQ=[
+  ["id",      ["תעודה","תז","זהות","רישיונ","רשיונ","דרכונ","id card","identity","licen","passport","удостовер","паспорт","identidad","dni","pasaporte","carnet","هوية","جواز","رخصة"]],
+  ["book",    ["ספר","שני עמודים","כפולה","book","two pages","книг","развор","libro","dos páginas","كتاب","صفحتين"]],
+  ["auto",    ["אוטומטי","רציפ","הרבה דפים","חבילת","auto","continuous","batch","many pages","авто","много страниц","automátic","continu","varias páginas","تلقائي","صفحات كثيرة"]],
+  ["redact",  ["השחר","להסתיר","הסתר","redact","black out","blackout","hide text","закрас","скрыть","tachar","ocultar","تعتيم","إخفاء"]],
+  ["sign",    ["חתימ","חותמ","לחתומ","מלא","טופס","sign","fill","form","подпис","заполн","форм","firm","rellen","formulario","توقيع","وقع","نموذج","تعبئة"]],
+  ["searchable",["pdf לחיפוש","pdf עמ טקסט","שכבת טקסט","searchable","pdf с поиск","pdf con búsqueda","قابل للبحث"]],
+  ["ocr",     ["טקסט","להעתיק","זיהוי","ocr","לתרגמ","text","copy","translat","текст","копир","распозн","texto","copiar","traduc","نص","نسخ","ترجم"]],
+  ["share",   ["שתפ","לשתפ","לשלוח","וואטסאפ","ווטסאפ","מייל","share","send","whatsapp","email","отправ","подели","compart","enviar","correo","مشاركة","إرسال","واتساب"]],
+  ["backup",  ["גיבוי","לגבות","שחזור","טלפונ חדש","backup","back up","restore","new phone","резерв","восстанов","copia de seguridad","restaurar","نسخ احتياطي","استعادة"]],
+  ["trash",   ["נמחק","מחקתי","סל","מחזור","להחזיר","deleted","trash","recover","undelete","удал","корзин","borr","papelera","recuperar","حذف","سلة","استرجاع"]],
+  ["offline", ["אינטרנט","אופליינ","בלי רשת","מצב טיסה","offline","internet","no network","интернет","офлайн","sin conexión","إنترنت","بدون اتصال"]],
+  ["camera",  ["מצלמה","הרשאה","מסכ שחור","camera","permission","black screen","камер","разреш","cámara","permiso","كاميرا","إذن"]],
+  ["lock",    ["נעילה","לנעול","נעול","סיסמ","טביעת אצבע","קוד סודי","lock","pin","password","fingerprint","блок","пароль","отпечат","bloque","contraseña","huella","قفل","رمز سري","بصمة"]],
+  ["expiry",  ["תוקפ","תפוגה","לחדש","תזכורת","expir","renew","reminder","срок","продл","напомин","venc","renov","recordatorio","صلاحية","تجديد","تذكير"]],
+  ["pages",   ["לסובב","סיבוב","לאחד","איחוד","לפצל","פיצול","לדחוס","דחיסה","סדר עמודים","rotate","merge","split","compress","reorder","поверн","объедин","раздел","сжат","girar","unir","dividir","comprimir","تدوير","دمج","تقسيم","ضغط"]],
+  ["qr",      ["qr","ברקוד","barcode","штрих","código de barras","باركود"]],
+  ["aikey",   ["מפתח","gemini","גמיני","ג'מיני","בינה","api","key","ai ","ключ","clave","مفتاح","ذكاء"]],
+  ["privacy", ["פרטיות","נשמר","איפה","שרת","בטוח","privacy","stored","where","server","safe","конфиденц","хран","где","privacidad","guard","dónde","خصوصية","تخزين","أين"]],
+  ["theme",   ["צבע","ערכת","כהה","בהיר","שפה","theme","colou","color","dark","light","language","тема","цвет","язык","tema","idioma","سمة","لون","لغة"]],
+  ["search",  ["חיפוש","איך מוצאים","למצוא מסמכ","search","find a doc","поиск","buscar","بحث"]],
+  ["scan",    ["סריק","לסרוק","לצלמ","צילומ","scan","capture","photo","скан","сфотограф","escane","foto","مسح","تصوير"]],
+];
+const ASST_FAQ_ACT={
+  id:()=>asstOpenScan("id"), auto:()=>asstOpenScan("auto"), scan:()=>asstOpenScan(""),
+  sign:()=>(asstGo("fillsign"),null), redact:()=>(asstGo("fillsign"),null), trash:()=>asstShow("trash"), backup:()=>asstShow("backup"),
+  lock:()=>asstShow("lock"), aikey:()=>asstShow("aikey"), qr:()=>(asstGo("qr"),null), theme:()=>(openThemePicker(),null),
+  searchable:()=>asstCurDoc()?asstShow("searchable"):null, ocr:()=>asstCurDoc()?asstShow("ocr"):null, expiry:()=>asstCurDoc()&&docExpiry(asstCurDoc())?asstShow("expiry"):null,
+  search:()=>asstShow("search"),
+};
+const ASST_NORM_FAQ=ASST_FAQ.map(([id,kws])=>[id,kws.map(k=>normSearch(k))]);
+const RE_SEARCH=/^(?:תחפש|חפש לי|חפש|תמצא לי|תמצא|מצא לי|מצא|search for|search|find me|find|найди|найти|ищи|busca|buscar|encuentra|ابحث عن|ابحث|جد)\s+(.+)$/i;
+const RE_OPEN=/^(?:פתח לי|תפתח לי|תפתח|פתח|open|открой|abre|افتح)\s+(?:את\s+)?(?:המסמכ\s+|the\s+)?(.+)$/i;
+const RE_DOC=/(סכמ|תסכמ|סיכומ|מה כתוב|על מה המסמכ|תסביר|הסבר|summar|what does (it|this) say|explain (this|the) doc|резюм|кратко|что написано|resum|qué dice|explica|لخص|ماذا يقول|اشرح)/i;
+function asstReply(text, chips, actions){ return {text, chips:chips||[], actions:actions||[]}; }
+function asstChips(){ return [T('asst_chip_id'),T('asst_chip_sign'),T('asst_chip_where'),T('asst_chip_find')]; }
+async function asstLocalBrain(msg, ctx){
+  const raw=String(msg||"").trim(), n=normSearch(raw);
+  const g=raw.match(/^__go:(\w+)$/); if(g){ const a=ASST_FAQ_ACT[g[1]]; return asstReply(a?(a()||T('asst_shown')):T('asst_shown')); }
+  // 1. explicit "summarise / explain this document" — the only time document text may go to the AI
+  if(RE_DOC.test(n) || RE_DOC.test(raw)){
+    const d=asstCurDoc();
+    if(!d) return asstReply(T('asst_need_doc'));
+    if(ctx.noAI) return asstReply(T('asst_need_key_doc'), [T('asst_key_chip')]);
+    _asstDocOk=true; return null;
+  }
+  // 2. direct commands work with or without AI
+  let m=raw.match(RE_SEARCH); if(m) return asstReply(asstSearch(m[1].replace(/[?.!״"]+$/,"")));
+  m=raw.match(RE_OPEN);
+  if(m){
+    const t=normSearch(m[1]); const sc=ASST_SCREENS.find(([he,id])=>t===normSearch(he)||t===id||t===normSearch(screenName(id)));
+    if(sc){ asstGo(sc[1]); return asstReply(T('asst_opened',{n:screenName(sc[1])})); }
+    const d=asstFindDoc(m[1]); if(d){ asstGo("docview",d.id); return asstReply(T('asst_opened',{n:d.name})); }
+    if(!ctx.noAI) return null;
+  }
+  if(!ctx.noAI) return null;
+  // 3. offline FAQ: best keyword match
+  let best=null, score=0;
+  for(const [id,kws] of ASST_NORM_FAQ){ let s=0; for(const k of kws) if(k && n.includes(k)) s+=k.length>3?2:1; if(s>score){ score=s; best=id; } }
+  if(!best) return asstReply(T('asst_fallback'), [...asstChips(), T('asst_key_chip')]);
+  const keyChip = best!=="aikey" ? [T('asst_key_chip')] : [];
+  if(best==="id"||best==="auto"||best==="scan")      // the camera needs the whole screen → offer a button instead of jumping
+    return asstReply(T('as_'+best), [{label:"📷 "+T('asst_go_scan'), value:"__go:"+best, send:true}, ...keyChip]);
+  const act=ASST_FAQ_ACT[best]; if(act) act();
+  return asstReply(T('as_'+best), keyChip);
+}
+function asstReadState(){
+  const d=asstCurDoc(), lines=[];
+  lines.push("מסך נוכחי: "+screenName(currentScreen)+" ("+currentScreen+")");
+  lines.push("מסמכים שמורים: "+state.docs.length+" · בסל המחזור: "+(state.trash||[]).length+" · בלי טקסט מזוהה: "+docsWithoutText().length);
+  lines.push("נעילת אפליקציה: "+(lockOn()?"פועלת":"כבויה")+" · שפה: "+state.lang+" · אינטרנט: "+(navigator.onLine?"יש":"אין"));
+  if(d){
+    const ex=docExpiry(d);
+    lines.push(`מסמך פתוח: "${d.name}" · קטגוריה: ${T('cat_'+d.cat)} · ${d.pages.length} עמודים · טקסט מזוהה: ${(d.ocr||"").trim()?"יש":"אין"}${ex?` · בתוקף עד ${ex.d}/${ex.mo}/${ex.y}`:""}`);
+    if(_asstDocOk){
+      _asstDocOk=false;
+      lines.push((d.ocr||"").trim() ? "המשתמש ביקש במפורש — תוכן המסמך הפתוח (טקסט שזוהה):\n\"\"\"\n"+d.ocr.slice(0,6000)+"\n\"\"\"" : "למסמך הפתוח אין עדיין טקסט מזוהה — הצע להריץ זיהוי טקסט (appAction ocrCurrent).");
+    }
+  }
+  return lines.join("\n");
+}
+window.APPNEST_ASSISTANT_CONFIG={
+  appName:"SkanNest",
+  lang:()=>state.lang,
+  appDescription:"SkanNest היא סורק מסמכים ומלא-וחתום שעובד כולו בטלפון, בלי שרת. אפשר: לסרוק במצלמה (זיהוי גבולות, צילום אוטומטי רציף, מצב תעודה — שני צדדים על A4, מצב ספר — פיצול לשני עמודים, פילטר ✨ משופר), לזהות טקסט (OCR מקומי בעברית ואנגלית, או בינה), לשמור מסמכים עם שם וקטגוריה אוטומטיים, לחפש גם בתוך הטקסט, ליצור PDF / PDF לחיפוש / Word / תמונות, לשתף, למלא ולחתום על PDF (שדות טופס, ✓/✗, תאריך, השחרה אמיתית, ראשי תיבות, חתימות שמורות), לסובב/להזיז/למחוק עמודים (עם ביטול), לפצל, לדחוס ולאחד מסמכים, תזכורת לחידוש לפי תאריך תוקף, סורק QR, סל מחזור ל-30 יום, גיבוי ושחזור, נעילה בקוד וטביעת אצבע. המסמכים נשמרים רק במכשיר. "+
+    "כללי פרטיות: תוכן המסמכים לא נשלח אליך, אלא אם המשתמש ביקש במפורש — ואז הוא יופיע ב'מצב האפליקציה'. אל תבקש מהמשתמש להדביק מסמכים רגישים. "+
+    "לפעולות העדף appAction: openScan / searchDocs / openDoc / show / searchablePdf / ocrCurrent / expiryReminder / buildIndex. אחרי פעולה שמחליפה מסך החלון שלך מתכווץ לפס קצר (ובמצלמה נסגר) — כתוב קודם הסבר קצר מאוד, משפט או שניים.",
+  tabs:ASST_SCREENS.map(([name,screen])=>({name,screen})),
+  navigate:(screen)=>asstGo(screen),
+  fields:[{name:"search", label:"חיפוש מסמכים", selector:".search-bar input"}],
+  readAiConfig:()=> (state.ai && state.ai.provider && state.ai.provider!=="tesseract" && state.ai.key) ? {provider:state.ai.provider} : null,
+  callAI:async(prompt)=>{
+    const p=state.ai.provider;
+    if(p==="gemini") return geminiText(prompt);
+    if(p==="claude") return claudeText(prompt);
+    return openaiText(prompt);
+  },
+  readState:asstReadState,
+  localBrain:asstLocalBrain,
+  welcome:()=> (window.APPNEST_ASSISTANT_CONFIG.readAiConfig() ? T('asst_hello_ai') : T('asst_hello_noai')),
+  suggestions:()=>asstChips(),
+  onToggle:(open)=>{ if(!open) document.body.classList.remove("asst-peek"); },
+  actions:{
+    openScan:{desc:"פותח את מסך הסריקה; mode: '' רגיל, 'id' מצב תעודה, 'auto' צילום אוטומטי רציף", args:'{"mode":"id"}', run:(a)=>asstOpenScan(a&&a.mode)},
+    searchDocs:{desc:"מחפש מסמכים (כולל בתוך הטקסט) ומציג את התוצאות", args:'{"q":"ביטוח"}', run:(a)=>asstSearch(a&&a.q)},
+    openDoc:{desc:"פותח מסמך לפי שם", args:'{"name":"חשבונית חשמל"}', run:(a)=>asstOpenDoc(a&&a.name)},
+    show:{desc:"עובר למסך ומסמן בזהב: what = lock | backup | trash | aikey | language | theme | ocr | searchable | sign | expiry | search | storage", args:'{"what":"backup"}', run:(a)=>asstShow(a&&a.what)},
+    searchablePdf:{desc:"יוצר PDF לחיפוש מהמסמך הפתוח", run:()=>{ const d=asstCurDoc(); if(!d) return T('asst_need_doc'); asstClose(); exportPDF(d,{searchable:true}); return T('processing'); }},
+    ocrCurrent:{desc:"מזהה טקסט במסמך הפתוח (בטלפון)", run:()=>{ const d=asstCurDoc(); if(!d) return T('asst_need_doc'); asstClose(); ocrExistingDoc(d.id); return T('ocr_running'); }},
+    expiryReminder:{desc:"יוצר קובץ תזכורת ליומן לחודש לפני תאריך התוקף של המסמך הפתוח", run:()=>{ const d=asstCurDoc(); if(!d) return T('asst_need_doc'); if(!docExpiry(d)) return T('asst_no_expiry'); downloadExpiryIcs(d.id); return true; }},
+    buildIndex:{desc:"בונה אינדקס חיפוש למסמכים בלי טקסט (OCR מקומי)", run:()=>{ if(!docsWithoutText().length) return T('asst_index_none'); asstClose(); if(currentScreen!=="docs") go("docs"); openBuildIndex(); return true; }},
+  },
+  ui:{btnBottom:"calc(76px + env(safe-area-inset-bottom))", panelBottom:"calc(132px + env(safe-area-inset-bottom))", panelMaxH:"calc(100vh - 150px)"},
+};
 
 /* ============ INIT ============ */
 async function init(){
@@ -5297,9 +6230,11 @@ async function init(){
   await loadState();
   await loadDeviceFolderHandle();
   applyTheme();
+  if(state.onboarded && lockOn()) lockNow();
   renderApp();
   syncHistory();
-  if(state.onboarded) handleIncomingShare();
+  if(state.onboarded) afterUnlock(handleIncomingShare);
+  setTimeout(()=>{ ensureFingerprints().catch(()=>{}); asstSync(); },4000);
   if('serviceWorker' in navigator && secureWebContext()){
     try{ await navigator.serviceWorker.register('sw.js'); }catch(e){ console.warn('Service Worker registration failed',e); }
   }
@@ -5308,5 +6243,6 @@ window.addEventListener("DOMContentLoaded", init);
 
 
 </script>
+<script src="appnest-assistant.js"></script>
 </body>
 </html>
