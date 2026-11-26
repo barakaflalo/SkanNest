@@ -15,9 +15,13 @@ a{color:#d4af37} .foot{color:#9a9a9a;font-size:13px;margin-top:30px;text-align:c
 <h1>🔒 SkanNest — מדיניות פרטיות</h1>
 <p>עודכן: 2026 · © AppNest</p>
 <h2>הכל על המכשיר</h2>
-<p>כל המסמכים, הטקסטים, ההגדרות והגיבויים נשמרים אך ורק על המכשיר שלך (localStorage בדפדפן). אין חשבון משתמש, אין שרת מרכזי, ואיננו אוספים או רואים שום נתון שלך.</p>
+<p>כל המסמכים, הטקסטים וההגדרות נשמרים רק במכשיר שלך, בתוך האחסון של הדפדפן (IndexedDB). מפתח ה-API שלך מוצפן במכשיר ואינו נכלל בגיבויים. אין חשבון משתמש ואין שרת של SkanNest שמחזיק את המסמכים שלך.</p>
 <h2>מה נשלח החוצה — ומתי</h2>
 <p>ברירת המחדל ל-OCR היא <b>Tesseract</b> שרץ 100% במכשיר. רק אם תבחר במפורש להשתמש ב-OCR או תרגום ברמת <b>Pro</b>, התמונה או הטקסט נשלחים ישירות מהמכשיר שלך אל ספק הבינה שבחרת (Google Gemini / OpenAI / Anthropic Claude) באמצעות מפתח ה-API האישי שלך. המפתח נשמר רק אצלך ואינו עובר דרכנו. סריקת ברקוד מוצר עשויה לפתוח שאילתה מול Open Food Facts.</p>
+<h2>שיתוף אל SkanNest</h2>
+<p>כשמשתפים קובץ אל SkanNest מאפליקציה אחרת (למשל וואטסאפ), הוא נשמר רגע במטמון של האפליקציה במכשיר, ונמחק מיד אחרי שנפתח — או אחרי שעה אם לא נפתח.</p>
+<h2>הורדת כלים</h2>
+<p>מגרסה 2.0 כלי העיבוד (PDF, OCR בעברית ובאנגלית, זיהוי גבולות) נמצאים בתוך האפליקציה עצמה ולא מורדים מאתרים חיצוניים. רק אם קובץ מקומי לא נטען, או ל-OCR ברוסית, ספרדית או ערבית, SkanNest פונה לאתרי הפצה ציבוריים (jsDelivr, cdnjs, unpkg) — ואז הם רואים את כתובת ה-IP שלך, כמו בכל הורדה. המסמכים עצמם לא נשלחים אליהם.</p>
 <h2>מצלמה</h2>
 <p>המצלמה פועלת מקומית לצילום וסריקת מסמכים וקודים. שום תמונה אינה עוזבת את המכשיר אלא אם בחרת ב-OCR ענן.</p>
 <h2>אין מעקב</h2>
@@ -31,9 +35,13 @@ a{color:#d4af37} .foot{color:#9a9a9a;font-size:13px;margin-top:30px;text-align:c
 <h1>🔒 SkanNest — Privacy Policy</h1>
 <p>Updated: 2026 · © AppNest</p>
 <h2>Everything on-device</h2>
-<p>All documents, extracted text, settings and backups are stored solely on your device (browser localStorage). There is no user account, no central server, and we never collect or see any of your data.</p>
+<p>All documents, extracted text and settings are stored only on your device, inside the browser storage (IndexedDB). Your API key is encrypted on the device and is never included in backups. There is no user account and no SkanNest server holding your documents.</p>
 <h2>What leaves the device — and when</h2>
 <p>The default OCR engine is <b>Tesseract</b>, which runs 100% on-device. Only if you explicitly choose <b>Pro</b> OCR or translation, the image or text is sent directly from your device to your chosen AI provider (Google Gemini / OpenAI / Anthropic Claude) using your own personal API key. The key is stored only on your device and never passes through us. Product-barcode scanning may query Open Food Facts.</p>
+<h2>Sharing into SkanNest</h2>
+<p>When you share a file into SkanNest from another app (for example WhatsApp), it is kept briefly in the app's cache on your device and deleted right after it is opened — or after one hour if it isn't.</p>
+<h2>Tool downloads</h2>
+<p>Since version 2.0 the processing tools (PDF, Hebrew and English OCR, edge detection) ship inside the app and are not downloaded from outside sites. Only if a local file fails to load, or for Russian, Spanish or Arabic OCR, SkanNest falls back to public CDNs (jsDelivr, cdnjs, unpkg) — which then see your IP address, like any download. Your documents are never sent to them.</p>
 <h2>Camera</h2>
 <p>The camera operates locally to capture and scan documents and codes. No image ever leaves the device unless you choose cloud OCR.</p>
 <h2>No tracking</h2>
