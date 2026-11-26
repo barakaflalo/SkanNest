@@ -20,7 +20,7 @@
 })();
 
 /* SkanNest Service Worker */
-const VERSION = "2.1.0";
+const VERSION = "2.1.1";
 const APP_CACHE = "skannest-app-" + VERSION;      // app shell — replaced on every version
 const VENDOR_CACHE = "skannest-vendor-1.9.0";     // libraries — kept across versions (same name as the page uses)
 const SHARE_CACHE = "skannest-share";             // files shared INTO the app — never deleted by a version update
