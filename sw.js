@@ -20,16 +20,19 @@
 })();
 
 /* SkanNest Service Worker */
-const VERSION = "2.1.1";
+const VERSION = "2.2.0";
 const APP_CACHE = "skannest-app-" + VERSION;      // app shell — replaced on every version
 const VENDOR_CACHE = "skannest-vendor-1.9.0";     // libraries — kept across versions (same name as the page uses)
 const SHARE_CACHE = "skannest-share";             // files shared INTO the app — never deleted by a version update
 const SHARE_MAX_BYTES = 80*1024*1024, SHARE_MAX_FILES = 10;
-const CORE = ["./","./manifest.json","./icon-192.png","./icon-512.png","./appnest-assistant.js","./cv-worker.js"];
+const CORE = ["./","./manifest.json","./icon-192.png","./icon-512.png","./appnest-assistant.js","./appnest-brain.js","./cv-worker.js"];
+const CORE_VENDOR = ["./vendor/minisearch.min.js"];   // small, needed by the assistant on the very first offline open
 const VENDOR_HOSTS = new Set(["cdn.jsdelivr.net","cdnjs.cloudflare.com","unpkg.com","docs.opencv.org","tessdata.projectnaptha.com"]);
 
 self.addEventListener("install", event=>{
-  event.waitUntil(caches.open(APP_CACHE).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()));
+  event.waitUntil(caches.open(APP_CACHE).then(c=>c.addAll(CORE))
+    .then(()=>caches.open(VENDOR_CACHE)).then(c=>c.addAll(CORE_VENDOR).catch(()=>{}))
+    .then(()=>self.skipWaiting()));
 });
 self.addEventListener("activate", event=>{
   event.waitUntil(caches.keys().then(keys=>Promise.all(keys

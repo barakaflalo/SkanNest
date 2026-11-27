@@ -298,7 +298,7 @@ body.asst-peek #appnest-assistant-panel{height:min(230px,34vh)!important}
 <div id="modalRoot"></div>
 <script>
 /* ============ SkanNest · app logic ============ */
-const VERSION = "2.1.1";
+const VERSION = "2.2.0";
 const STORE_KEY = "skannest_data_v1";
 
 /* ---------- Local-first storage: IndexedDB with safe localStorage migration/fallback ---------- */
@@ -890,7 +890,7 @@ const LANG = {
     expiry_title:"לחדש: {n}",
     expiry_desc:"התוקף פג ב-{d}. תזכורת מ-SkanNest.",
     expiry_ics_done:"✓ נוצר קובץ תזכורת — פתח אותו כדי להוסיף ליומן (חודש לפני)",
-    credits:"קוד פתוח: pdf-lib, jsPDF, PDF.js, Tesseract.js, OpenCV.js, ZXing, docx · גופן Alef (רישיון SIL OFL)",
+    credits:"קוד פתוח: pdf-lib, jsPDF, PDF.js, Tesseract.js, OpenCV.js, ZXing, docx, MiniSearch · גופן Alef (רישיון SIL OFL)",
     offl_explain:"SkanNest שומרת מסמכים מקומית. כל הכלים (PDF, Word, QR, זיהוי גבולות ו-OCR) נמצאים בתוך האפליקציה. \"הכן כלים\" שומר אותם במכשיר בבת אחת (כ-25MB) כדי שהכול יעבוד בלי אינטרנט. OCR בעברית ובאנגלית כלול; לרוסית, ספרדית וערבית נתוני השפה יורדים בשימוש הראשון. Gemini / OpenAI / Claude תמיד צריכים אינטרנט.",
     // 2.1 KEYS
     lock_title:"נעילת האפליקציה",
@@ -1184,7 +1184,7 @@ const LANG = {
     expiry_title:"Renew: {n}",
     expiry_desc:"Expires on {d}. Reminder from SkanNest.",
     expiry_ics_done:"✓ Reminder file created — open it to add to your calendar (a month before)",
-    credits:"Open source: pdf-lib, jsPDF, PDF.js, Tesseract.js, OpenCV.js, ZXing, docx · Alef font (SIL OFL)",
+    credits:"Open source: pdf-lib, jsPDF, PDF.js, Tesseract.js, OpenCV.js, ZXing, docx, MiniSearch · Alef font (SIL OFL)",
     offl_explain:"SkanNest stores documents locally. All tools (PDF, Word, QR, edge detection and OCR) ship inside the app. \"Prepare tools\" stores them on the device in one go (about 25MB) so everything works without internet. Hebrew and English OCR are included; Russian, Spanish and Arabic language data download on first use. Gemini / OpenAI / Claude always need internet.",
     // 2.1 KEYS
     lock_title:"App lock",
@@ -1477,7 +1477,7 @@ const LANG = {
     expiry_title:"Продлить: {n}",
     expiry_desc:"Срок истекает {d}. Напоминание SkanNest.",
     expiry_ics_done:"✓ Файл напоминания создан — откройте его, чтобы добавить в календарь",
-    credits:"Открытый код: pdf-lib, jsPDF, PDF.js, Tesseract.js, OpenCV.js, ZXing, docx · шрифт Alef (SIL OFL)",
+    credits:"Открытый код: pdf-lib, jsPDF, PDF.js, Tesseract.js, OpenCV.js, ZXing, docx, MiniSearch · шрифт Alef (SIL OFL)",
     signed_docs:"Подписанные документы",
     fill_open_editor:"Открыть в «Подписать»",
     qr_upload:"Загрузить изображение QR / штрихкода",
@@ -1775,7 +1775,7 @@ const LANG = {
     expiry_title:"Renovar: {n}",
     expiry_desc:"Vence el {d}. Recordatorio de SkanNest.",
     expiry_ics_done:"✓ Archivo de recordatorio creado: ábrelo para añadirlo al calendario",
-    credits:"Código abierto: pdf-lib, jsPDF, PDF.js, Tesseract.js, OpenCV.js, ZXing, docx · fuente Alef (SIL OFL)",
+    credits:"Código abierto: pdf-lib, jsPDF, PDF.js, Tesseract.js, OpenCV.js, ZXing, docx, MiniSearch · fuente Alef (SIL OFL)",
     signed_docs:"Documentos firmados",
     fill_open_editor:"Abrir en Firmar",
     qr_upload:"Subir imagen de QR / código de barras",
@@ -2073,7 +2073,7 @@ const LANG = {
     expiry_title:"تجديد: {n}",
     expiry_desc:"ينتهي في {d}. تذكير من SkanNest.",
     expiry_ics_done:"✓ تم إنشاء ملف تذكير — افتحه لإضافته إلى التقويم",
-    credits:"مفتوح المصدر: pdf-lib و jsPDF و PDF.js و Tesseract.js و OpenCV.js و ZXing و docx · خط Alef (SIL OFL)",
+    credits:"مفتوح المصدر: pdf-lib و jsPDF و PDF.js و Tesseract.js و OpenCV.js و ZXing و docx و MiniSearch · خط Alef (SIL OFL)",
     signed_docs:"المستندات الموقعة",
     fill_open_editor:"فتح في املأ ووقّع",
     qr_upload:"رفع صورة QR / باركود",
@@ -6165,6 +6165,54 @@ const RE_OPEN=/^(?:פתח לי|תפתח לי|תפתח|פתח|open|открой|a
 const RE_DOC=/(סכמ|תסכמ|סיכומ|מה כתוב|על מה המסמכ|תסביר|הסבר|summar|what does (it|this) say|explain (this|the) doc|резюм|кратко|что написано|resum|qué dice|explica|لخص|ماذا يقول|اشرح)/i;
 function asstReply(text, chips, actions){ return {text, chips:chips||[], actions:actions||[]}; }
 function asstChips(){ return [T('asst_chip_id'),T('asst_chip_sign'),T('asst_chip_where'),T('asst_chip_find')]; }
+/* SkanNest — topics for the AppNest Brain: many everyday ways to say each thing (he first, then en / ru / es / ar) */
+const SKANNEST_TOPICS = {
+  scan: ["איך סורקים מסמך","לסרוק דף","לצלם מסמך","צילום של מכתב","סריקה חדשה","להעלות תמונה מהגלריה","לצלם קבלה","איך מצלמים טופס",
+    "how to scan a document","scan a page","take a photo of a document","сканировать документ","сфотографировать документ","escanear un documento","fotografiar un documento","مسح مستند","تصوير مستند"],
+  id: ["סריקת תעודת זהות","לצלם ת\"ז","תז משני הצדדים","צד קדמי ואחורי","סריקת דרכון","לסרוק רישיון נהיגה","לצלם כרטיס","כרטיס אשראי או כרטיס עובד","צילום תעודה",
+    "scan my id card","scan passport","driver license both sides","front and back of a card","удостоверение личности","паспорт","водительские права","documento de identidad","dni","pasaporte","carnet de conducir","بطاقة الهوية","جواز السفر","رخصة القيادة"],
+  book: ["לסרוק ספר","ספר פתוח","שני עמודים בצילום אחד","כפולת עמודים","מחברת פתוחה",
+    "scan a book","two pages in one photo","открытая книга","разворот","escanear un libro","dos páginas","كتاب مفتوح","صفحتين"],
+  auto: ["צילום אוטומטי","צילום רציף","הרבה דפים","ערימת דפים","חבילת מסמכים","לצלם בלי ללחוץ","הרבה עמודים ברצף","מלא דפים","כמה עשרות עמודים",
+    "auto capture","many pages","a stack of papers","batch scan","continuous","автосъёмка","много страниц","пачка листов","captura automática","muchas páginas","un montón de hojas","التقاط تلقائي","صفحات كثيرة","رزمة أوراق"],
+  sign: ["לחתום על מסמך","חתימה על חוזה","להוסיף חתימה","חתימה דיגיטלית","למלא טופס","למלא שדות","לכתוב על PDF","למלא ולחתום","ראשי תיבות","טופס מהבנק",
+    "sign a document","add my signature","fill a form","fill in a pdf","initials","подписать документ","подпись","заполнить форму","firmar un documento","firma","rellenar formulario","توقيع مستند","تعبئة نموذج"],
+  redact: ["להשחיר טקסט","להסתיר פרטים","לכסות מספר","להסתיר מספר חשבון","למחוק מידע רגיש","לטשטש פרטים אישיים","השחרה","לכסות פרט אישי",
+    "redact","black out text","hide personal details","cover a number","скрыть данные","закрасить текст","tachar","ocultar datos","إخفاء البيانات","تعتيم النص"],
+  searchable: ["PDF לחיפוש","PDF עם טקסט","קובץ שאפשר לחפש בו","PDF שאפשר להעתיק ממנו","שכבת טקסט","PDF חכם",
+    "searchable pdf","pdf with text layer","pdf с поиском","pdf con búsqueda","pdf قابل للبحث"],
+  ocr: ["זיהוי טקסט","להוציא טקסט מתמונה","להעתיק את הכתוב","להמיר תמונה לטקסט","לקרוא את המסמך","לתרגם מסמך","תרגום","OCR",
+    "recognize text","extract text","copy the text","translate a document","распознать текст","скопировать текст","перевести","reconocer texto","copiar el texto","traducir","استخراج النص","نسخ النص","ترجمة"],
+  share: ["לשלוח מסמך","לשתף קובץ","לשלוח בוואטסאפ","לשלוח במייל","לשלוח לרואה חשבון","לשלוח למישהו","להעביר קובץ","שיתוף",
+    "share a document","send by email","send on whatsapp","send to someone","отправить документ","поделиться","отправить в whatsapp","compartir","enviar por correo","enviar por whatsapp","مشاركة","إرسال عبر واتساب","إرسال بالبريد"],
+  backup: ["גיבוי","לגבות את המסמכים","לשחזר מגיבוי","טלפון חדש","להעביר לטלפון אחר","החלפתי מכשיר","לא לאבד את המסמכים","אם הטלפון ייגנב או יתקלקל","שמירה בצד",
+    "backup","restore from backup","new phone","move to another phone","don't lose my documents","резервная копия","новый телефон","не потерять","copia de seguridad","teléfono nuevo","no perder","نسخ احتياطي","هاتف جديد","استعادة"],
+  trash: ["סל מחזור","לשחזר מסמך שנמחק","מחקתי בטעות","נמחק לי","להחזיר קובץ","ביטול מחיקה","איפה מה שמחקתי","מסמך נעלם","זרקתי בטעות",
+    "recycle bin","deleted by mistake","restore a deleted document","undo delete","корзина","удалил случайно","восстановить удалённый","papelera","borré sin querer","recuperar","سلة المحذوفات","حذفت بالخطأ","استرجاع"],
+  offline: ["בלי אינטרנט","אופליין","בלי רשת","בלי קליטה","מצב טיסה","בטיסה","בלי חבילת גלישה","עובד בלי חיבור",
+    "offline","without internet","no connection","airplane mode","без интернета","офлайн","режим полёта","sin internet","sin conexión","modo avión","بدون إنترنت","وضع الطيران"],
+  camera: ["המצלמה לא נפתחת","המצלמה לא עובדת","מסך שחור","הרשאת מצלמה","אין תמונה","המצלמה תקועה","לא רואה כלום במצלמה",
+    "camera not working","black screen","camera permission","камера не работает","чёрный экран","разрешение камеры","la cámara no funciona","pantalla negra","permiso de cámara","الكاميرا لا تعمل","شاشة سوداء","إذن الكاميرا"],
+  lock: ["נעילה","לנעול את האפליקציה","סיסמה","קוד סודי","שים קוד","טביעת אצבע","שאף אחד לא יראה","שרק אני אכנס","להגן על המסמכים","פרטיות מהמשפחה","שהילדים לא ייכנסו",
+    "lock the app","password","pin code","fingerprint","keep others out","заблокировать приложение","пароль","отпечаток","bloquear la app","contraseña","huella","قفل التطبيق","كلمة مرور","بصمة"],
+  expiry: ["תאריך תוקף","תזכורת לחידוש","לחדש דרכון","לחדש רישיון","פג תוקף","מתי נגמר התוקף","להזכיר לי","תזכורת ביומן",
+    "expiry date","renewal reminder","remind me to renew","срок действия","напомнить о продлении","fecha de vencimiento","recordatorio de renovación","تاريخ الانتهاء","تذكير بالتجديد"],
+  pages: ["לסובב עמוד","עמוד הפוך","עמוד עקום","לשנות סדר עמודים","להחליף סדר בין דפים","למחוק עמוד","לאחד מסמכים","לחבר קבצים","לפצל מסמך","לדחוס קובץ","להקטין את הקובץ","קובץ כבד מדי",
+    "rotate a page","upside down","reorder pages","merge documents","split a document","compress","file too big","повернуть страницу","объединить","разделить","сжать","girar página","unir documentos","dividir","comprimir","تدوير الصفحة","دمج","تقسيم","ضغط"],
+  qr: ["סורק QR","ברקוד","קוד QR","לסרוק ברקוד","קישור מקוד",
+    "qr code","barcode","scan a qr","qr-код","штрихкод","código qr","código de barras","رمز qr","باركود"],
+  aikey: ["מפתח בינה","מפתח Gemini","לחבר את ג'מיני","בינה מלאכותית","מפתח API","איך משיגים מפתח","לחבר AI","להפעיל את הבינה",
+    "ai key","gemini key","connect gemini","api key","get a free key","ключ ии","ключ gemini","clave de ia","clave de gemini","مفتاح الذكاء الاصطناعي","مفتاح gemini"],
+  privacy: ["פרטיות","איפה נשמרים המסמכים","האם זה עולה לענן","שרת","מי רואה את המסמכים","האם המידע נשלח","בטוח","אבטחת מידע","הסריקות שלי גלויות",
+    "privacy","where are my documents stored","where are the documents saved","где хранятся мои документы","dónde se guardan mis documentos","أين تحفظ المستندات","أين تحفظ ملفاتي","cloud","server","is it safe","who can see","конфиденциальность","где хранятся","облако","безопасно","privacidad","dónde se guardan","nube","es seguro","الخصوصية","أين تحفظ","السحابة","آمن"],
+  theme: ["צבע","ערכת צבעים","מצב כהה","מצב בהיר","עיצוב","להחליף שפה","שפה","ניגודיות",
+    "theme","dark mode","light mode","colour","language","тема","тёмный режим","язык","tema","modo oscuro","idioma","السمة","الوضع الداكن","اللغة"],
+  search: ["חיפוש מסמכים","למצוא מסמך","איך מוצאים","לחפש לפי מילה","מסמך ישן","איפה המסמך","חיפוש בתוך הטקסט",
+    "search documents","find a document","where is my document","поиск документов","найти документ","buscar documentos","encontrar un documento","البحث في المستندات","إيجاد مستند"],
+};
+
+let _brain=null;
+function asstBrain(){ if(!_brain && window.AppNestBrain) _brain=AppNestBrain.create(SKANNEST_TOPICS); return _brain; }
 async function asstLocalBrain(msg, ctx){
   const raw=String(msg||"").trim(), n=normSearch(raw);
   const g=raw.match(/^__go:(\w+)$/); if(g){ const a=ASST_FAQ_ACT[g[1]]; return asstReply(a?(a()||T('asst_shown')):T('asst_shown')); }
@@ -6185,13 +6233,15 @@ async function asstLocalBrain(msg, ctx){
     if(!ctx.noAI) return null;
   }
   if(raw.charAt(0)==="\u2063") return null;           // "🤖 ask the AI" chip: skip the local answer
-  // 3. FAQ: best keyword match
+  // 3. understand the question: AppNest Brain (MiniSearch, Hebrew-aware) — old keyword list only if the brain file is missing
   let best=null, score=0;
-  for(const [id,kws] of ASST_NORM_FAQ){ let s=0; for(const k of kws) if(k && n.includes(k)) s+=k.length>3?2:1; if(s>score){ score=s; best=id; } }
+  const br=asstBrain();
+  if(br){ const m=br.match(raw); if(m && m.sure){ best=m.topic; score=m.score; } }
+  else for(const [id,kws] of ASST_NORM_FAQ){ let s=0; for(const k of kws) if(k && n.includes(k)) s+=k.length>3?2:1; if(s>score){ score=s; best=id; } }
   if(!ctx.noAI){
-    // with a key: app how-to questions are still answered here, instantly and free; anything else goes to the AI
+    // with a key: "how / where" questions about the app are still answered here, instantly and free; anything else goes to the AI
     const howTo=/(^|\s)(איכ|איפה|כיצד|אפשר ל|how|where|can i|как|где|можно|cómo|dónde|puedo|كيف|أين|هل يمكن)/.test(n);
-    if(!best || !(score>=3 || (howTo && score>=1))) return null;
+    if(!best || !howTo) return null;
   }
   else if(!best) return asstReply(T('asst_fallback'), [...asstChips(), T('asst_key_chip')]);
   const keyChip = ctx.noAI ? (best!=="aikey" ? [T('asst_key_chip')] : []) : [{label:"🤖 "+T('asst_ask_ai'), value:"\u2063"+raw, send:true}];
@@ -6269,6 +6319,8 @@ window.addEventListener("DOMContentLoaded", init);
 
 
 </script>
+<script src="vendor/minisearch.min.js"></script>
+<script src="appnest-brain.js"></script>
 <script src="appnest-assistant.js"></script>
 </body>
 </html>
